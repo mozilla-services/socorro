@@ -211,6 +211,14 @@ class ProcessorApp:
         # Save data to crash storage destinations
         self.logger.debug("saving %s", crash_id)
         for dest in self.destinations:
+            # Skip destinations that opt out of saving this processed crash, before
+            # starting the timer so skipped saves aren't counted in its metric
+            if not dest.should_save_processed_crash(processed_crash):
+                self.logger.debug(
+                    "not saving %s to %s", crash_id, dest.crash_destination_name
+                )
+                continue
+
             try:
                 with METRICS.timer(
                     f"processor.{dest.crash_destination_name}.save_processed_crash"

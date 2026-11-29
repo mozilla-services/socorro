@@ -584,6 +584,9 @@ class MissingProcessedCrashAPI(SocorroAPIView):
 class CrashVerifyAPI(SocorroAPIView):
     """
     API to verify crash data exists in data storage locations.
+
+    Crash pings aren't saved to the telemetry bucket, so ``telemetry_crash`` is
+    always ``False`` for crash pings.
     """
 
     API_NAME = "CrashVerify"

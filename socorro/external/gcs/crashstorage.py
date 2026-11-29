@@ -417,6 +417,18 @@ class TelemetryGcsCrashStorage(GcsCrashStorage):
         ("os_version", "platform_version"),
     ]
 
+    def should_save_processed_crash(self, processed_crash):
+        """Returns whether to save the processed crash to the telemetry bucket.
+
+        Crash pings aren't saved, so crash report correlations aren't affected.
+
+        """
+        # Among other things, this bucket is used for crash report correlations, which
+        # rely on some fields that are exclusively in crash reports. To keep those
+        # correlations unaffected, we don't add crash pings to this bucket. See:
+        # https://github.com/mozilla-services/socorro/blob/b16e8476b9779e5f2155c3f19ccccf0733b625a0/docs/correlations.rst?plain=1#L11-L15
+        return processed_crash.get("submission_type") != "ping"
+
     def save_processed_crash(self, raw_crash, processed_crash):
         """Save processed crash data.
 
@@ -425,7 +437,14 @@ class TelemetryGcsCrashStorage(GcsCrashStorage):
 
         For historical reasons, we then add some additional fields manually.
 
+        Processed crashes that ``should_save_processed_crash`` excludes aren't saved.
+
         """
+        # The processor checks ``should_save_processed_crash`` before calling this,
+        # but check here too in case this is called directly
+        if not self.should_save_processed_crash(processed_crash):
+            return
+
         # Reduce processed crash to public-only fields
         public_data = self.processed_crash_reducer.traverse(document=processed_crash)
 

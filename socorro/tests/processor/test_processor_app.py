@@ -106,6 +106,45 @@ class TestProcessorApp:
         )
         assert finished_func.call_count == 1
 
+    @pytest.mark.parametrize(
+        "should_save, expected_save_called, expected_timing_records",
+        [
+            pytest.param(True, True, 1, id="saved"),
+            # The destination's save metric isn't recorded for skipped saves
+            pytest.param(False, False, 0, id="skipped"),
+        ],
+    )
+    def test_transform_checks_should_save_processed_crash(
+        self,
+        processor_settings,
+        should_save,
+        expected_save_called,
+        expected_timing_records,
+    ):
+        app = ProcessorApp()
+        app._set_up_source_and_destination()
+
+        app.source.get_raw_crash = mock.Mock(return_value={"raw": "1"})
+        app.source.get_dumps_as_files = mock.Mock(return_value={})
+        app.source.get_processed_crash = mock.Mock(
+            return_value={"uuid": "9d8e7127-9d98-4d92-8ab1-065982200317"}
+        )
+        app.pipeline.process_crash = mock.Mock(return_value={"processed": "1"})
+
+        dest = app.destinations[0]
+        dest.should_save_processed_crash = mock.Mock(return_value=should_save)
+        dest.save_processed_crash = mock.Mock()
+
+        with MetricsMock() as mm:
+            app.transform("17", mock.Mock())
+
+        dest.should_save_processed_crash.assert_called_with({"processed": "1"})
+        assert dest.save_processed_crash.called is expected_save_called
+        records = mm.filter_records(
+            "timing", stat="socorro.processor.dest1.save_processed_crash"
+        )
+        assert len(records) == expected_timing_records
+
     def test_transform_crash_id_missing(self, processor_settings):
         app = ProcessorApp()
         app._set_up_source_and_destination()

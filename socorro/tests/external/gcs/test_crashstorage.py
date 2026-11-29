@@ -617,6 +617,45 @@ class TestTelemetryGcsCrashStorage:
             },
         }
 
+    @pytest.mark.parametrize(
+        "processed_crash, expected",
+        [
+            pytest.param({"submission_type": "report"}, True, id="crash_report"),
+            # Crash reports processed before ``submission_type`` was added don't have
+            # it. They can still be saved here, e.g. when reprocessed with the
+            # ``regenerate_signature`` ruleset, which only regenerates the signature
+            # of the existing processed crash and doesn't run any of the other
+            # default processing rules like ``SubmissionTypeRule``.
+            pytest.param({}, True, id="legacy_crash_report"),
+            pytest.param({"submission_type": "ping"}, False, id="crash_ping"),
+        ],
+    )
+    def test_should_save_processed_crash(self, processed_crash, expected):
+        crashstorage = build_instance_from_settings(TELEMETRY_SETTINGS)
+
+        assert crashstorage.should_save_processed_crash(processed_crash) is expected
+
+    def test_save_processed_crash_excludes_crash_pings(self, gcs_helper):
+        # The processor skips destinations based on ``should_save_processed_crash``,
+        # but ``save_processed_crash`` also checks it in case it's called directly
+        crashstorage = build_instance_from_settings(TELEMETRY_SETTINGS)
+        bucket = TELEMETRY_SETTINGS["options"]["bucket"]
+        now = utc_now()
+        crash_id = create_new_ooid(timestamp=now)
+        gcs_helper.create_bucket(bucket)
+
+        crashstorage.save_processed_crash(
+            raw_crash={"submitted_timestamp": date_to_string(now)},
+            processed_crash={
+                "uuid": crash_id,
+                "completed_datetime": date_to_string(now),
+                "signature": "now_this_is_a_signature",
+                "submission_type": "ping",
+            },
+        )
+
+        assert gcs_helper.list(bucket_name=bucket) == []
+
     def test_get_processed_crash(self, gcs_helper):
         crashstorage = build_instance_from_settings(TELEMETRY_SETTINGS)
         bucket = TELEMETRY_SETTINGS["options"]["bucket"]
