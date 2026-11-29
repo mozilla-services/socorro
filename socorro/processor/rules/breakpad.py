@@ -757,6 +757,37 @@ class SymbolicateRule(Rule):
 
         return json_dump
 
+    def predicate(self, raw_crash, dumps, processed_crash, tmpdir, status):
+        # Only crash pings for now; crash reports will be handled by
+        # MinidumpStackwalkRule until CRINGE-456
+        if processed_crash.get("submission_type") != "ping":
+            return False
+
+        stack_traces = raw_crash.get("StackTraces")
+        if not stack_traces:
+            # Java crashes don't have StackTraces, so only add a note for native
+            # crashes
+            is_java_crash = raw_crash.get("JavaException") or raw_crash.get(
+                "JavaStackTrace"
+            )
+            if not is_java_crash:
+                status.add_note("SymbolicateRule: StackTraces is missing")
+            return False
+
+        # symbolicate-stacks treats malformed StackTraces as empty and exits 0, so
+        # check it's usable here
+        try:
+            parsed = json.loads(stack_traces)
+        except (TypeError, ValueError) as exc:
+            status.add_note(f"SymbolicateRule: StackTraces is not valid JSON: {exc}")
+            return False
+
+        if not isinstance(parsed, Mapping):
+            status.add_note("SymbolicateRule: StackTraces is not a JSON object")
+            return False
+
+        return True
+
 
 class ThreadCountRule(Rule):
     """Copies thread_count from minidump-stackwalk output to processed crash"""

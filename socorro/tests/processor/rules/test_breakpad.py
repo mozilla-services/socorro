@@ -1112,6 +1112,41 @@ class TestMinidumpStackwalkRule:
         assert rule.stackwalk_version == "minidump-stackwalk 0.26.0"
 
 
+# Fake ``StackTraces`` crash annotation. The structure follows the ``StackTraces``
+# Glean object schema in Firefox's ``CrashAnnotations.yaml``, minus the optional
+# ``main_module`` and ``error`` fields:
+# https://github.com/mozilla-firefox/firefox/blob/0a8b275f07ab736d8d16f06232ec190270d51f25/toolkit/crashreporter/CrashAnnotations.yaml#L1360-L1428
+STACK_TRACES = json.dumps(
+    {
+        "crash_type": "EXCEPTION_ACCESS_VIOLATION_READ",
+        "crash_address": "0x0000000000000000",
+        "crash_thread": 0,
+        "modules": [
+            {
+                "base_address": "0x00007ffb12340000",
+                "end_address": "0x00007ffb12350000",
+                "filename": "xul.dll",
+                "debug_file": "xul.pdb",
+                "debug_id": "0123456789ABCDEF0123456789ABCDEF1",
+                "code_id": "5F0E2C8B10000",
+                "version": "",
+            }
+        ],
+        "threads": [
+            {
+                "frames": [
+                    {
+                        "ip": "0x00007ffb12341234",
+                        "module_index": 0,
+                        "trust": "context",
+                    }
+                ]
+            }
+        ],
+    }
+)
+
+
 # Minimal symbolicate-stacks output. symbolicate-stacks outputs the crash data
 # structure that signature generation takes as input (see
 # ``socorro/signature/schema.rst``), rather than the ``json_dump`` structure. The
@@ -1143,6 +1178,117 @@ MINIMAL_SYMBOLICATE_OUTPUT_STR = json.dumps(MINIMAL_SYMBOLICATE_OUTPUT)
 
 
 class TestSymbolicateRule:
+    @pytest.mark.parametrize(
+        "raw_crash_extra, processed_crash, expected, expected_processor_notes",
+        [
+            pytest.param(
+                {"StackTraces": STACK_TRACES},
+                {"submission_type": "report"},
+                False,
+                [],
+                id="crash_report",
+            ),
+            pytest.param(
+                {"StackTraces": STACK_TRACES},
+                {},
+                False,
+                [],
+                id="no_submission_type_i.e._legacy_crash_report",
+            ),
+            pytest.param(
+                {"StackTraces": STACK_TRACES},
+                {"submission_type": "ping"},
+                True,
+                [],
+                id="crash_ping",
+            ),
+            pytest.param(
+                # No ``threads``, but ``crash_type`` still gets symbolicate-stacks
+                # to set ``reason``.
+                {"StackTraces": json.dumps({"crash_type": "SIGSEGV"})},
+                {"submission_type": "ping"},
+                True,
+                [],
+                id="crash_ping_no_threads",
+            ),
+            # Native crashes should have ``StackTraces``, so a missing (or empty)
+            # ``StackTraces`` gets a note
+            pytest.param(
+                {},
+                {"submission_type": "ping"},
+                False,
+                ["SymbolicateRule: StackTraces is missing"],
+                id="missing_stack_traces",
+            ),
+            pytest.param(
+                {"StackTraces": ""},
+                {"submission_type": "ping"},
+                False,
+                ["SymbolicateRule: StackTraces is missing"],
+                id="empty_stack_traces",
+            ),
+            # Java crashes don't have ``StackTraces``, so a missing ``StackTraces`` is
+            # skipped without a note when either Java crash annotation is present
+            pytest.param(
+                {"JavaException": '{"exception": {"values": []}}'},
+                {"submission_type": "ping"},
+                False,
+                [],
+                id="missing_stack_traces_java_exception",
+            ),
+            pytest.param(
+                {"JavaStackTrace": "java.lang.NullPointerException: ..."},
+                {"submission_type": "ping"},
+                False,
+                [],
+                id="missing_stack_traces_java_stack_trace",
+            ),
+            # In practice, we don't expect crash pings' ``StackTraces`` to have the
+            # following values thanks to Glean schema validation, but crash reports'
+            # ``StackTraces`` is a plain string from the client and may be more
+            # variable.
+            pytest.param(
+                {"StackTraces": "not json"},
+                {"submission_type": "ping"},
+                False,
+                [
+                    "SymbolicateRule: StackTraces is not valid JSON: Expecting value: "
+                    + "line 1 column 1 (char 0)"
+                ],
+                id="invalid_json",
+            ),
+            pytest.param(
+                {"StackTraces": "null"},
+                {"submission_type": "ping"},
+                False,
+                ["SymbolicateRule: StackTraces is not a JSON object"],
+                id="null",
+            ),
+            pytest.param(
+                {"StackTraces": "[]"},
+                {"submission_type": "ping"},
+                False,
+                ["SymbolicateRule: StackTraces is not a JSON object"],
+                id="not_an_object",
+            ),
+        ],
+    )
+    def test_predicate(
+        self,
+        tmp_path,
+        raw_crash_extra,
+        processed_crash,
+        expected,
+        expected_processor_notes,
+    ):
+        rule = SymbolicateRule(symbol_cache_path=str(tmp_path / "cache"))
+        raw_crash = {"uuid": example_uuid, **raw_crash_extra}
+        status = Status()
+
+        ret = rule.predicate(raw_crash, {}, processed_crash, str(tmp_path), status)
+        assert ret is expected
+        assert status.notes == expected_processor_notes
+
     def test_get_version_with_version_json(self, tmp_path):
         command_path = str(tmp_path / "symbolicate-stacks")
         with open(command_path + ".version.json", "w") as fp:
