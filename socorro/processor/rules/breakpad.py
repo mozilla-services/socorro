@@ -2,18 +2,17 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-from collections.abc import Mapping
 import json
 import logging
 import os
 import shlex
 import subprocess
+from collections.abc import Mapping
 
 from glom import glom
 
 from socorro.libmarkus import METRICS
 from socorro.processor.rules.base import Rule
-
 
 LOGGER = logging.getLogger(__name__)
 
@@ -287,6 +286,29 @@ def execute_process(command_line, timeout=120):
     return ret
 
 
+def get_version_json_suffix(command_path):
+    """Returns "(<date> <sha>)" from <command_path>.version.json, or "" if unavailable.
+
+    The socorro-stackwalk release tarball includes a <binary>.version.json file
+    next to each binary with the revision and date it was built from.
+
+    :param command_path: the absolute path to the binary
+
+    :returns: version suffix string; e.g. "(2025-06-20 v0.26.0)"
+
+    """
+    shafile = command_path + ".version.json"
+    if not os.path.exists(shafile):
+        return ""
+    with open(shafile, "r") as fp:
+        data = json.load(fp)
+    if not data:
+        return ""
+    rev = data["sha"][:8]
+    revdate = data["date"]
+    return f"({revdate} {rev})"
+
+
 class CommandError(Exception):
     pass
 
@@ -380,15 +402,8 @@ class MinidumpStackwalkRule(Rule):
 
         # If there's a JSON file, then that has version information about the
         # minidump-stackwalk that we installed, so tack that information on
-        shafile = self.command_path + ".version.json"
-        if os.path.exists(shafile):
-            with open(shafile, "r") as fp:
-                data = json.load(fp)
-            if data:
-                rev = data["sha"][:8]
-                revdate = data["date"]
-                version = f"{version} ({revdate} {rev})"
-        return version
+        suffix = get_version_json_suffix(self.command_path)
+        return f"{version} {suffix}" if suffix else version
 
     def build_directories(self):
         os.makedirs(self.symbol_tmp_path, exist_ok=True)

@@ -6,13 +6,12 @@ import copy
 import json
 from unittest import mock
 
-from markus.testing import AnyTagValue, MetricsMock
 import pytest
+from markus.testing import AnyTagValue, MetricsMock
 
 from socorro.lib.libsocorrodataschema import get_schema, validate_instance
 from socorro.processor.pipeline import Status
 from socorro.processor.rules.breakpad import (
-    execute_process,
     CrashingThreadInfoRule,
     HasGuardPageAccessRule,
     MinidumpSha256HashRule,
@@ -20,8 +19,9 @@ from socorro.processor.rules.breakpad import (
     PossibleBitFlipsRule,
     ThreadCountRule,
     TruncateStacksRule,
+    execute_process,
+    get_version_json_suffix,
 )
-
 
 PROCESSED_CRASH_SCHEMA = get_schema("processed_crash.schema.yaml")
 
@@ -183,6 +183,34 @@ def test_execute_process_timeout():
     assert ret["stdout"] == b""
     assert ret["stderr"] == b""
     assert ret["returncode"] == -9
+
+
+class TestGetVersionJsonSuffix:
+    def test_version_json(self, tmp_path):
+        command_path = str(tmp_path / "some-binary")
+        with open(command_path + ".version.json", "w") as fp:
+            json.dump({"sha": "v0.26.0", "date": "2025-06-20"}, fp)
+
+        assert get_version_json_suffix(command_path) == "(2025-06-20 v0.26.0)"
+
+    def test_sha_truncated(self, tmp_path):
+        command_path = str(tmp_path / "some-binary")
+        with open(command_path + ".version.json", "w") as fp:
+            json.dump({"sha": "81af30e2c0ffee", "date": "2026-11-23"}, fp)
+
+        assert get_version_json_suffix(command_path) == "(2026-11-23 81af30e2)"
+
+    def test_no_version_json(self, tmp_path):
+        command_path = str(tmp_path / "some-binary")
+
+        assert get_version_json_suffix(command_path) == ""
+
+    def test_empty_version_json(self, tmp_path):
+        command_path = str(tmp_path / "some-binary")
+        with open(command_path + ".version.json", "w") as fp:
+            json.dump({}, fp)
+
+        assert get_version_json_suffix(command_path) == ""
 
 
 class TestCrashingThreadInfoRule:
@@ -1013,6 +1041,49 @@ class TestMinidumpStackwalkRule:
 
         assert processed_crash["mdsw_status_string"] == "EmptyMinidump"
         assert processed_crash["mdsw_stderr"] == "Shortcut for 0-bytes minidump."
+
+    def test_get_version_with_version_json(self, tmp_path):
+        command_path = str(tmp_path / "minidump-stackwalk")
+        with open(command_path + ".version.json", "w") as fp:
+            json.dump({"sha": "v0.26.0", "date": "2025-06-20"}, fp)
+
+        with mock.patch(
+            "socorro.processor.rules.breakpad.execute_process"
+        ) as mock_execute_process:
+            mock_execute_process.return_value = {
+                "stdout": b"minidump-stackwalk 0.26.0\n",
+                "stderr": b"",
+                "returncode": 0,
+            }
+            rule = MinidumpStackwalkRule(
+                command_path=command_path,
+                symbol_tmp_path=str(tmp_path / "tmp"),
+                symbol_cache_path=str(tmp_path / "cache"),
+            )
+
+        assert (
+            rule.stackwalk_version == "minidump-stackwalk 0.26.0 (2025-06-20 v0.26.0)"
+        )
+
+    def test_get_version_without_version_json(self, tmp_path):
+        command_path = str(tmp_path / "minidump-stackwalk")
+
+        with mock.patch(
+            "socorro.processor.rules.breakpad.execute_process"
+        ) as mock_execute_process:
+            mock_execute_process.return_value = {
+                "stdout": b"minidump-stackwalk 0.26.0\n",
+                "stderr": b"",
+                "returncode": 0,
+            }
+            rule = MinidumpStackwalkRule(
+                command_path=command_path,
+                symbol_tmp_path=str(tmp_path / "tmp"),
+                symbol_cache_path=str(tmp_path / "cache"),
+            )
+
+        # No trailing space when there's no ``version.json`` file
+        assert rule.stackwalk_version == "minidump-stackwalk 0.26.0"
 
 
 class TestThreadCountRule:
