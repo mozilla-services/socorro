@@ -607,6 +607,99 @@ class MinidumpStackwalkRule(Rule):
                 processed_crash[dump_name].update(stackwalker_data)
 
 
+class SymbolicateRule(Rule):
+    """Runs symbolicate-stacks (Rust) and puts output in processed crash.
+
+    Produces:
+
+    * json_dump: symbolicate-stacks output converted to the json_dump structure
+    * symbolicate_exit_code: process exit code
+    * symbolicate_status_string:
+
+      * "OK" if symbolicate-stacks exited 0 and produced a JSON object
+      * "unknown error" otherwise; details are in the processor notes
+
+    * symbolicate_success: bool
+    * symbolicate_version: version of symbolicate-stacks
+    * symbolicate_stderr: last 10 lines of symbolicate-stacks stderr
+
+    Also adds processor notes.
+
+    Emits:
+
+    * processor.symbolicate.*
+
+    """
+
+    def __init__(
+        self,
+        symbols_urls=None,
+        # This is the location it gets put in the Docker image
+        command_path="/stackwalk-rust/symbolicate-stacks",
+        command_line=(
+            "{command_path} "
+            + "--input-file={raw_crash_path} "
+            + "--output-file={output_path} "
+            + "'symbol_servers.breakpad = {symbols_urls}' "
+            + "'symbol_servers.windows = {symbols_urls}' "
+            + "'cache.directory = {symbol_cache_path}'"
+        ),
+        kill_timeout=600,
+        symbol_cache_path="/tmp/symbols/symbolicate-stacks",
+    ):
+        super().__init__()
+
+        # If kill_timeout is None, set it to 600--the default
+        if kill_timeout is None:
+            kill_timeout = 600
+
+        self.symbols_urls = symbols_urls or []
+        self.command_path = command_path
+        self.command_line = command_line
+        self.kill_timeout = kill_timeout
+        self.symbol_cache_path = symbol_cache_path
+
+        self.symbolicate_version = self.get_version()
+        self.build_directories()
+
+    def __repr__(self):
+        keys = (
+            "symbols_urls",
+            "command_path",
+            "command_line",
+            "kill_timeout",
+            "symbol_cache_path",
+        )
+        return self.generate_repr(keys=keys)
+
+    def get_version(self):
+        # symbolicate-stacks doesn't support --version yet, so run --help to make sure
+        # the binary runs (to fail early at startup like MinidumpStackwalkRule does) and
+        # get the version from the version.json file.
+        # TODO: Update to match MinidumpStackwalkRule.get_version once it does. See
+        # https://github.com/mozilla-services/socorro-stackwalk/pull/25#discussion_r4672118024
+        command_line = f"{self.command_path} --help"
+        ret = execute_process(command_line, timeout=self.kill_timeout)
+        if ret["returncode"] != 0:
+            raise CommandError(
+                "SymbolicateRule: unknown error when getting version: "
+                + f"{ret['returncode']} {ret['stdout']}"
+            )
+
+        name = os.path.basename(self.command_path)
+        suffix = get_version_json_suffix(self.command_path)
+        if not suffix:
+            return f"{name} (unknown version)"
+        # The version.json "sha" is the release tag, so use it as the version number too,
+        # e.g. "symbolicate-stacks 0.4.0 (2026-11-20 0.4.0)".
+        with open(self.command_path + ".version.json") as fp:
+            sha = json.load(fp)["sha"]
+        return f"{name} {sha} {suffix}"
+
+    def build_directories(self):
+        os.makedirs(self.symbol_cache_path, exist_ok=True)
+
+
 class ThreadCountRule(Rule):
     """Copies thread_count from minidump-stackwalk output to processed crash"""
 

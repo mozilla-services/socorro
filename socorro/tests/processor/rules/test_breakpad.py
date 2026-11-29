@@ -12,11 +12,13 @@ from markus.testing import AnyTagValue, MetricsMock
 from socorro.lib.libsocorrodataschema import get_schema, validate_instance
 from socorro.processor.pipeline import Status
 from socorro.processor.rules.breakpad import (
+    CommandError,
     CrashingThreadInfoRule,
     HasGuardPageAccessRule,
     MinidumpSha256HashRule,
     MinidumpStackwalkRule,
     PossibleBitFlipsRule,
+    SymbolicateRule,
     ThreadCountRule,
     TruncateStacksRule,
     execute_process,
@@ -1106,6 +1108,71 @@ class TestMinidumpStackwalkRule:
 
         # No trailing space when there's no ``version.json`` file
         assert rule.stackwalk_version == "minidump-stackwalk 0.26.0"
+
+
+class TestSymbolicateRule:
+    def test_get_version_with_version_json(self, tmp_path):
+        command_path = str(tmp_path / "symbolicate-stacks")
+        with open(command_path + ".version.json", "w") as fp:
+            json.dump({"sha": "0.4.0", "date": "2026-11-20"}, fp)
+
+        with mock.patch(
+            "socorro.processor.rules.breakpad.execute_process"
+        ) as mock_execute_process:
+            mock_execute_process.return_value = {
+                "stdout": b"Symbolicate StackTraces from crash annotations...\n",
+                "stderr": b"",
+                "returncode": 0,
+            }
+            rule = SymbolicateRule(
+                command_path=command_path,
+                symbol_cache_path=str(tmp_path / "cache"),
+            )
+
+        # symbolicate-stacks doesn't support ``--version``, so it runs ``--help`` to
+        # check the binary runs
+        mock_execute_process.assert_called_once_with(
+            f"{command_path} --help", timeout=rule.kill_timeout
+        )
+        assert rule.symbolicate_version == "symbolicate-stacks 0.4.0 (2026-11-20 0.4.0)"
+
+    def test_get_version_without_version_json(self, tmp_path):
+        # symbolicate-stacks doesn't support ``--version`` yet, so the ``version.json``
+        # file is the only source of version information. See
+        # https://github.com/mozilla-services/socorro-stackwalk/pull/25#discussion_r4672118024
+        command_path = str(tmp_path / "symbolicate-stacks")
+
+        with mock.patch(
+            "socorro.processor.rules.breakpad.execute_process"
+        ) as mock_execute_process:
+            mock_execute_process.return_value = {
+                "stdout": b"Symbolicate StackTraces from crash annotations...\n",
+                "stderr": b"",
+                "returncode": 0,
+            }
+            rule = SymbolicateRule(
+                command_path=command_path,
+                symbol_cache_path=str(tmp_path / "cache"),
+            )
+
+        assert rule.symbolicate_version == "symbolicate-stacks (unknown version)"
+
+    def test_get_version_help_fails(self, tmp_path):
+        command_path = str(tmp_path / "symbolicate-stacks")
+
+        with mock.patch(
+            "socorro.processor.rules.breakpad.execute_process"
+        ) as mock_execute_process:
+            mock_execute_process.return_value = {
+                "stdout": b"",
+                "stderr": b"error while loading shared libraries",
+                "returncode": 127,
+            }
+            with pytest.raises(CommandError):
+                SymbolicateRule(
+                    command_path=command_path,
+                    symbol_cache_path=str(tmp_path / "cache"),
+                )
 
 
 class TestThreadCountRule:
