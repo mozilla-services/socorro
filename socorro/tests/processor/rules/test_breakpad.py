@@ -4,9 +4,11 @@
 
 import copy
 import json
+import shlex
 from unittest import mock
 
 import pytest
+import tomllib
 from markus.testing import AnyTagValue, MetricsMock
 
 from socorro.lib.libsocorrodataschema import get_schema, validate_instance
@@ -1173,6 +1175,75 @@ class TestSymbolicateRule:
                     command_path=command_path,
                     symbol_cache_path=str(tmp_path / "cache"),
                 )
+
+    def test_expand_commandline(self, tmp_path):
+        symbol_cache_path = str(tmp_path / "cache")
+        rule = SymbolicateRule(
+            # The leading space checks that urls get stripped
+            symbols_urls=[
+                "https://symbols.mozilla.org/try",
+                " http://symbolsserver:8070",
+            ],
+            symbol_cache_path=symbol_cache_path,
+        )
+
+        command_line = rule.expand_commandline(
+            raw_crash_path="/tmp/crash-id.json",
+            output_path="/tmp/crash-id.symbolicate.json",
+        )
+
+        symbols_urls = (
+            '["https://symbols.mozilla.org/try", "http://symbolsserver:8070"]'
+        )
+        assert command_line == (
+            "/stackwalk-rust/symbolicate-stacks "
+            + "--input-file=/tmp/crash-id.json "
+            + "--output-file=/tmp/crash-id.symbolicate.json "
+            + f"'symbol_servers.breakpad = {symbols_urls}' "
+            + f"'symbol_servers.windows = {symbols_urls}' "
+            + f"'cache.directory = \"{symbol_cache_path}\"'"
+        )
+
+    def test_expand_commandline_no_symbols_urls(self, tmp_path):
+        rule = SymbolicateRule(
+            symbols_urls=[], symbol_cache_path=str(tmp_path / "cache")
+        )
+
+        command_line = rule.expand_commandline(
+            raw_crash_path="/tmp/crash-id.json",
+            output_path="/tmp/crash-id.symbolicate.json",
+        )
+
+        assert "'symbol_servers.breakpad = []'" in command_line
+        assert "'symbol_servers.windows = []'" in command_line
+
+    def test_expand_commandline_toml_args(self, tmp_path):
+        # symbolicate-stacks reads each config argument as one line of TOML. The rule
+        # builds a single ``command_line`` string, and ``execute_process`` splits it into
+        # arguments with ``shlex.split``. This test ensures the final ``command_line``
+        # string is formatted properly, including having valid TOML for the config arguments.
+        symbol_cache_path = str(tmp_path / "cache")
+        symbols_urls = ["https://symbols.mozilla.org/try", "http://symbolsserver:8070"]
+        rule = SymbolicateRule(
+            symbols_urls=symbols_urls, symbol_cache_path=symbol_cache_path
+        )
+
+        command_line = rule.expand_commandline(
+            raw_crash_path="/tmp/crash-id.json",
+            output_path="/tmp/crash-id.symbolicate.json",
+        )
+        args = shlex.split(command_line, comments=False, posix=True)
+
+        assert args[:3] == [
+            "/stackwalk-rust/symbolicate-stacks",
+            "--input-file=/tmp/crash-id.json",
+            "--output-file=/tmp/crash-id.symbolicate.json",
+        ]
+        assert [tomllib.loads(arg) for arg in args[3:]] == [
+            {"symbol_servers": {"breakpad": symbols_urls}},
+            {"symbol_servers": {"windows": symbols_urls}},
+            {"cache": {"directory": symbol_cache_path}},
+        ]
 
 
 class TestThreadCountRule:

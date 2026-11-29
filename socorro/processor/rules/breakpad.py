@@ -699,6 +699,32 @@ class SymbolicateRule(Rule):
     def build_directories(self):
         os.makedirs(self.symbol_cache_path, exist_ok=True)
 
+    def expand_commandline(self, raw_crash_path, output_path):
+        """Expands the command line parameters and returns the final command line
+
+        :param raw_crash_path: the absolute path to the crash annotations file
+        :param output_path: the absolute path to where the output will go
+
+        :returns: command line as a string
+
+        """
+        # NOTE: If we ever add new configuration variables, we'll need
+        # to add them here, too, otherwise they won't get expanded in the
+        # command line.
+
+        symbols_urls = json.dumps([url.strip() for url in self.symbols_urls])
+
+        params = {
+            # These come from config
+            "command_path": self.command_path,
+            "symbol_cache_path": json.dumps(self.symbol_cache_path),
+            "symbols_urls": symbols_urls,
+            # These are calculated
+            "raw_crash_path": raw_crash_path,
+            "output_path": output_path,
+        }
+        return self.command_line.format(**params)
+
 
 class ThreadCountRule(Rule):
     """Copies thread_count from minidump-stackwalk output to processed crash"""
