@@ -1421,6 +1421,220 @@ class TestSymbolicateRule:
             {"cache": {"directory": symbol_cache_path}},
         ]
 
+    def test_run_symbolicate_everything_we_hoped_for(self, tmp_path):
+        rule = SymbolicateRule(symbol_cache_path=str(tmp_path / "cache"))
+
+        raw_crash = {"uuid": example_uuid, "StackTraces": STACK_TRACES}
+        processed_crash = {"submission_type": "ping"}
+        status = Status()
+
+        with MetricsMock() as mm:
+            with mock.patch(
+                "socorro.processor.rules.breakpad.subprocess"
+            ) as mock_subprocess:
+                mock_subprocess.run.return_value = ProcessCompletedMock(
+                    returncode=0, stdout=b"", stderr=b""
+                )
+
+                # We mocked the subprocess, so we have to generate the output file
+                # we're expecting.
+                output_path = tmp_path / f"{example_uuid}.symbolicate.json"
+                output_path.write_text(MINIMAL_SYMBOLICATE_OUTPUT_STR)
+
+                rule.act(raw_crash, {}, processed_crash, str(tmp_path), status)
+
+            assert processed_crash["symbolicate_exit_code"] == 0
+            assert processed_crash["symbolicate_status_string"] == "OK"
+            assert processed_crash["symbolicate_success"] is True
+            assert processed_crash["symbolicate_stderr"] == ""
+            assert processed_crash["symbolicate_version"] == rule.symbolicate_version
+            assert processed_crash["json_dump"] == {
+                "crash_info": {
+                    "type": "EXCEPTION_ACCESS_VIOLATION_READ",
+                    "crashing_thread": 0,
+                },
+                "threads": MINIMAL_SYMBOLICATE_OUTPUT["threads"],
+                "system_info": {"os": "Windows NT"},
+            }
+            # The rule only adds ``json_dump`` and the ``symbolicate_*`` fields to the
+            # processed crash (``submission_type`` is copied over separately).
+            assert set(processed_crash.keys()) == {
+                "submission_type",
+                "json_dump",
+                "symbolicate_exit_code",
+                "symbolicate_status_string",
+                "symbolicate_success",
+                "symbolicate_version",
+                "symbolicate_stderr",
+            }
+            assert status.notes == []
+
+            mm.assert_incr(
+                "socorro.processor.symbolicate.run",
+                tags=["outcome:success", "exitcode:0", AnyTagValue("host")],
+            )
+
+    def test_run_symbolicate_timeout(self, tmp_path):
+        # When symbolicate-stacks exceeds ``kill_timeout``, ``subprocess.run`` kills it
+        # with a SIGKILL (9) and raises ``TimeoutExpired``, which ``execute_process``
+        # turns into a -9 exit code. See:
+        # https://docs.python.org/3.11/library/subprocess.html#subprocess.run
+        # https://docs.python.org/3.11/library/subprocess.html#subprocess.Popen.kill
+        rule = SymbolicateRule(symbol_cache_path=str(tmp_path / "cache"))
+
+        raw_crash = {"uuid": example_uuid, "StackTraces": STACK_TRACES}
+        processed_crash = {"submission_type": "ping"}
+        status = Status()
+
+        with MetricsMock() as mm:
+            with mock.patch(
+                "socorro.processor.rules.breakpad.subprocess"
+            ) as mock_subprocess:
+                mock_subprocess.run.return_value = ProcessCompletedMock(
+                    returncode=-9, stdout=b"", stderr=b""
+                )
+
+                rule.act(raw_crash, {}, processed_crash, str(tmp_path), status)
+
+            assert processed_crash["symbolicate_exit_code"] == -9
+            assert processed_crash["symbolicate_status_string"] == "unknown error"
+            assert processed_crash["symbolicate_success"] is False
+            assert processed_crash["symbolicate_version"] == rule.symbolicate_version
+            # Like ``MinidumpStackwalkRule``, ``json_dump`` is set even when it fails
+            assert processed_crash["json_dump"] == {}
+            assert status.notes == [
+                "SymbolicateRule: symbolicate-stacks: timeout (SIGKILL)"
+            ]
+
+            mm.assert_incr(
+                "socorro.processor.symbolicate.run",
+                tags=["outcome:fail", "exitcode:-9", AnyTagValue("host")],
+            )
+
+    @pytest.mark.parametrize(
+        "returncode, output, expected_processor_note",
+        [
+            pytest.param(
+                1,
+                None,
+                "SymbolicateRule: symbolicate-stacks: failed: 1: unknown error",
+                id="symbolication_failed",
+            ),
+            pytest.param(
+                101,
+                None,
+                "SymbolicateRule: symbolicate-stacks: failed: 101: unknown error",
+                id="panic",
+            ),
+            pytest.param(
+                -6,
+                None,
+                "SymbolicateRule: symbolicate-stacks: failed: -6: killed by subprocess "
+                + "signal 6",
+                id="killed_by_signal",
+            ),
+            # symbolicate-stacks creates the output file before symbolicating and
+            # panics (exit code 101) if it can't, so it never exits 0 without one:
+            # https://github.com/mozilla/symbolicate-stacks/blob/029fef6b64c50912e7d98ae90b1c63f00234b808/src/main.rs#L194-L209
+            # But if ``--output-file`` were ever dropped from the ``command_line``
+            # config, it would write to stdout and exit 0, leaving no output file.
+            pytest.param(
+                0,
+                None,
+                "SymbolicateRule: symbolicate-stacks: failed: 0: missing output",
+                id="missing_output",
+            ),
+            # symbolicate-stacks writes its output in a single write and panics (exit
+            # code 101) if that fails:
+            # https://github.com/mozilla/symbolicate-stacks/blob/029fef6b64c50912e7d98ae90b1c63f00234b808/src/main.rs#L202
+            # So this shouldn't happen in practice, but ``run_symbolicate`` handles it
+            # in case that ever changes. Unlike
+            # ``MinidumpStackwalkRule``'s ``test_stackwalker_bad_output`` (which uses a
+            # non-zero exit code, so the output is never read), this uses exit code 0 so
+            # the output actually gets parsed.
+            pytest.param(
+                0,
+                "{ff",
+                "SymbolicateRule: symbolicate-stacks: failed: 0: non-json output: "
+                + "Expecting property name enclosed in double quotes: line 1 column 2 "
+                + "(char 1)",
+                id="non_json_output",
+            ),
+            # symbolicate-stacks always outputs a JSON object (its ``Input`` struct
+            # serialized):
+            # https://github.com/mozilla/symbolicate-stacks/blob/029fef6b64c50912e7d98ae90b1c63f00234b808/lib/src/lib.rs#L64-L65
+            # https://github.com/mozilla/symbolicate-stacks/blob/029fef6b64c50912e7d98ae90b1c63f00234b808/lib/src/signature.rs#L38-L62
+            # So this shouldn't happen in practice, but ``run_symbolicate`` handles it
+            # in case that ever changes.
+            pytest.param(
+                0,
+                "[]",
+                "SymbolicateRule: symbolicate-stacks: failed: 0: unexpected output: []",
+                id="unexpected_output",
+            ),
+        ],
+    )
+    def test_run_symbolicate_failures(
+        self, tmp_path, returncode, output, expected_processor_note
+    ):
+        rule = SymbolicateRule(symbol_cache_path=str(tmp_path / "cache"))
+
+        raw_crash = {"uuid": example_uuid, "StackTraces": STACK_TRACES}
+        processed_crash = {"submission_type": "ping"}
+        status = Status()
+
+        with MetricsMock() as mm:
+            with mock.patch(
+                "socorro.processor.rules.breakpad.subprocess"
+            ) as mock_subprocess:
+                mock_subprocess.run.return_value = ProcessCompletedMock(
+                    returncode=returncode, stdout=b"", stderr=b""
+                )
+
+                if output is not None:
+                    output_path = tmp_path / f"{example_uuid}.symbolicate.json"
+                    output_path.write_text(output)
+
+                rule.act(raw_crash, {}, processed_crash, str(tmp_path), status)
+
+            assert processed_crash["symbolicate_exit_code"] == returncode
+            assert processed_crash["symbolicate_status_string"] == "unknown error"
+            assert processed_crash["symbolicate_success"] is False
+            assert processed_crash["json_dump"] == {}
+            assert status.notes == [expected_processor_note]
+
+            mm.assert_incr(
+                "socorro.processor.symbolicate.run",
+                tags=["outcome:fail", f"exitcode:{returncode}", AnyTagValue("host")],
+            )
+
+    def test_run_symbolicate_stderr_truncated(self, tmp_path):
+        # symbolicate-stacks logs to stderr rather than a log file like rust-minidump.
+        # This tests that we correctly include the last 10 lines of the decoded stderr
+        # output.
+        rule = SymbolicateRule(symbol_cache_path=str(tmp_path / "cache"))
+
+        raw_crash = {"uuid": example_uuid, "StackTraces": STACK_TRACES}
+        processed_crash = {"submission_type": "ping"}
+        status = Status()
+
+        stderr_lines = [f"[ERROR symbolicate_stacks] error {i}" for i in range(15)]
+
+        with mock.patch(
+            "socorro.processor.rules.breakpad.subprocess"
+        ) as mock_subprocess:
+            mock_subprocess.run.return_value = ProcessCompletedMock(
+                returncode=1,
+                stdout=b"",
+                stderr="\n".join(stderr_lines).encode("utf-8"),
+            )
+
+            rule.act(raw_crash, {}, processed_crash, str(tmp_path), status)
+
+        assert processed_crash["symbolicate_stderr"] == "\n".join(
+            ["..."] + stderr_lines[-10:]
+        )
+
     @pytest.mark.parametrize(
         "output, expected",
         [
@@ -1480,6 +1694,47 @@ class TestSymbolicateRule:
         rule = SymbolicateRule(symbol_cache_path=str(tmp_path / "cache"))
 
         assert rule.convert_to_json_dump(output) == expected
+
+    def test_action_input_and_command_line(self, tmp_path):
+        # The other tests check the fields ``action`` sets in the processed crash;
+        # this checks the input file and command line it passes to symbolicate-stacks
+        symbol_cache_path = str(tmp_path / "cache")
+        rule = SymbolicateRule(symbol_cache_path=symbol_cache_path)
+
+        raw_crash = {
+            "uuid": example_uuid,
+            "StackTraces": STACK_TRACES,
+            "OOMAllocationSize": "1024",
+        }
+        processed_crash = {"submission_type": "ping"}
+        status = Status()
+
+        raw_crash_path = tmp_path / f"{example_uuid}.json"
+        output_path = tmp_path / f"{example_uuid}.symbolicate.json"
+
+        with mock.patch(
+            "socorro.processor.rules.breakpad.subprocess"
+        ) as mock_subprocess:
+            mock_subprocess.run.return_value = ProcessCompletedMock(
+                returncode=0, stdout=b"", stderr=b""
+            )
+            output_path.write_text(MINIMAL_SYMBOLICATE_OUTPUT_STR)
+
+            rule.act(raw_crash, {}, processed_crash, str(tmp_path), status)
+
+        mock_subprocess.run.assert_called_once_with(
+            [
+                "/stackwalk-rust/symbolicate-stacks",
+                f"--input-file={raw_crash_path}",
+                f"--output-file={output_path}",
+                "symbol_servers.breakpad = []",
+                "symbol_servers.windows = []",
+                f'cache.directory = "{symbol_cache_path}"',
+            ],
+            timeout=rule.kill_timeout,
+            capture_output=True,
+        )
+        assert json.loads(raw_crash_path.read_text()) == raw_crash
 
 
 class TestThreadCountRule:

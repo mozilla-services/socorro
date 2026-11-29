@@ -725,6 +725,88 @@ class SymbolicateRule(Rule):
         }
         return self.command_line.format(**params)
 
+    def run_symbolicate(
+        self, crash_id, command_path, command_line, output_path, status
+    ):
+        ret = execute_process(command_line, timeout=self.kill_timeout)
+        returncode = ret["returncode"]
+
+        # symbolicate-stacks logs to stderr rather than a log file like rust-minidump
+        log_data = ret["stderr"].decode("utf-8", errors="replace")
+
+        # Truncate to 10 lines
+        if log_data.count("\n") > 10:
+            log_data = "\n".join(["..."] + log_data.splitlines()[-10:])
+
+        # symbolicate-stacks output has no status field, so determine whether it
+        # failed from the return code and whether the output is a JSON object
+        output = {}
+        failure_reason = None
+        if returncode == 0:
+            if os.path.exists(output_path):
+                with open(output_path, "r") as fp:
+                    output_raw = fp.read()
+
+                try:
+                    output = json.loads(output_raw)
+                except Exception as exc:
+                    failure_reason = f"failed: {returncode}: non-json output: {exc}"
+                    self.logger.debug(
+                        "SymbolicateRule: %s: non-json output: %s",
+                        command_path,
+                        output_raw[:1000],
+                    )
+
+                if failure_reason is None and not isinstance(output, Mapping):
+                    failure_reason = (
+                        f"failed: {returncode}: unexpected output: {str(output)[:200]}"
+                    )
+                    output = {}
+            else:
+                failure_reason = f"failed: {returncode}: missing output"
+
+        # subprocess.run returns negative exit codes where the number is the signal
+        # that killed the process; execute_process returns -9 on timeout
+        elif returncode == -9:
+            failure_reason = "timeout (SIGKILL)"
+        elif returncode < 0:
+            failure_reason = (
+                f"failed: {returncode}: killed by subprocess signal {-returncode}"
+            )
+        else:
+            # 1 = symbolication failed, 101 = panic; details are in stderr
+            failure_reason = f"failed: {returncode}: unknown error"
+
+        # Like MinidumpStackwalkRule, the status string is "OK" or "unknown error";
+        # failure details only go in the processor note
+        success = failure_reason is None
+        status_string = "OK" if success else "unknown error"
+        symbolicate_data = {
+            # Raw symbolicate-stacks output; mapped into json_dump separately
+            "output": output,
+            "symbolicate_exit_code": returncode,
+            "symbolicate_status_string": status_string,
+            "symbolicate_success": success,
+            "symbolicate_version": self.symbolicate_version,
+            # NOTE: this may contain protected data
+            "symbolicate_stderr": log_data,
+        }
+
+        if not success:
+            msg = f"SymbolicateRule: symbolicate-stacks: {failure_reason}"
+            status.add_note(msg)
+            self.logger.warning("%s (%s)", msg, crash_id)
+
+        METRICS.incr(
+            "processor.symbolicate.run",
+            tags=[
+                "outcome:%s" % ("success" if success else "fail"),
+                "exitcode:%s" % returncode,
+            ],
+        )
+
+        return symbolicate_data
+
     def convert_to_json_dump(self, output):
         """Converts symbolicate-stacks output into the json_dump structure.
 
@@ -787,6 +869,39 @@ class SymbolicateRule(Rule):
             return False
 
         return True
+
+    def action(self, raw_crash, dumps, processed_crash, tmpdir, status):
+        crash_id = raw_crash["uuid"]
+
+        # Save crash annotations (which include StackTraces) to disk for
+        # symbolicate-stacks to read
+        raw_crash_path = os.path.join(tmpdir, f"{crash_id}.json")
+        with open(raw_crash_path, "w") as fp:
+            json.dump(raw_crash, fp)
+
+        output_path = os.path.join(tmpdir, f"{crash_id}.symbolicate.json")
+        command_line = self.expand_commandline(
+            raw_crash_path=raw_crash_path,
+            output_path=output_path,
+        )
+
+        symbolicate_data = self.run_symbolicate(
+            crash_id=crash_id,
+            command_path=self.command_path,
+            command_line=command_line,
+            output_path=output_path,
+            status=status,
+        )
+
+        # The raw output is in the signature generation schema (see
+        # https://github.com/mozilla/symbolicate-stacks/blob/029fef6b64c50912e7d98ae90b1c63f00234b808/README.md#output),
+        # so convert it to json_dump rather than storing it as is. Like
+        # MinidumpStackwalkRule, this sets json_dump even if symbolicate-stacks failed
+        # (in which case it's {}).
+        output = symbolicate_data.pop("output")
+        processed_crash["json_dump"] = self.convert_to_json_dump(output)
+
+        processed_crash.update(symbolicate_data)
 
 
 class ThreadCountRule(Rule):
