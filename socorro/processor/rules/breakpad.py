@@ -725,6 +725,38 @@ class SymbolicateRule(Rule):
         }
         return self.command_line.format(**params)
 
+    def convert_to_json_dump(self, output):
+        """Converts symbolicate-stacks output into the json_dump structure.
+
+        symbolicate-stacks outputs data in the signature generation crash data schema.
+        This moves the parts that signature generation and downstream rules read into
+        the json_dump paths they read them from (json_dump is structured like
+        minidump-stackwalk output). Keys missing from the output are omitted rather
+        than included empty.
+
+        :param output: parsed symbolicate-stacks output
+
+        :returns: json_dump dict
+
+        """
+        json_dump = {}
+
+        crash_info = {}
+        if "reason" in output:
+            crash_info["type"] = output["reason"]
+        if "crashing_thread" in output:
+            crash_info["crashing_thread"] = output["crashing_thread"]
+        if crash_info:
+            json_dump["crash_info"] = crash_info
+
+        if "threads" in output:
+            json_dump["threads"] = output["threads"]
+
+        if "os" in output:
+            json_dump["system_info"] = {"os": output["os"]}
+
+        return json_dump
+
 
 class ThreadCountRule(Rule):
     """Copies thread_count from minidump-stackwalk output to processed crash"""

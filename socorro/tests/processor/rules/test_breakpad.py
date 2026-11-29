@@ -1112,6 +1112,36 @@ class TestMinidumpStackwalkRule:
         assert rule.stackwalk_version == "minidump-stackwalk 0.26.0"
 
 
+# Minimal symbolicate-stacks output. symbolicate-stacks outputs the crash data
+# structure that signature generation takes as input (see
+# ``socorro/signature/schema.rst``), rather than the ``json_dump`` structure. The
+# structure follows the ``Symbolicated`` and ``Input`` structs in symbolicate-stacks
+# 0.4.0:
+# https://github.com/mozilla/symbolicate-stacks/blob/029fef6b64c50912e7d98ae90b1c63f00234b808/lib/src/symbolicator/mod.rs#L381-L421
+# https://github.com/mozilla/symbolicate-stacks/blob/029fef6b64c50912e7d98ae90b1c63f00234b808/lib/src/signature.rs#L38-L62
+MINIMAL_SYMBOLICATE_OUTPUT = {
+    "reason": "EXCEPTION_ACCESS_VIOLATION_READ",
+    "crashing_thread": 0,
+    "threads": [
+        {
+            "frames": [
+                {
+                    "offset": "0x00007ffb12341234",
+                    "module": "xul.dll",
+                    "module_offset": "0x0000000000001234",
+                    "function": "mozilla::dom::Foo::Bar()",
+                    "function_offset": "0x0000000000000010",
+                    "file": "dom/base/Foo.cpp",
+                    "line": 42,
+                }
+            ]
+        }
+    ],
+    "os": "Windows NT",
+}
+MINIMAL_SYMBOLICATE_OUTPUT_STR = json.dumps(MINIMAL_SYMBOLICATE_OUTPUT)
+
+
 class TestSymbolicateRule:
     def test_get_version_with_version_json(self, tmp_path):
         command_path = str(tmp_path / "symbolicate-stacks")
@@ -1244,6 +1274,66 @@ class TestSymbolicateRule:
             {"symbol_servers": {"windows": symbols_urls}},
             {"cache": {"directory": symbol_cache_path}},
         ]
+
+    @pytest.mark.parametrize(
+        "output, expected",
+        [
+            pytest.param(
+                MINIMAL_SYMBOLICATE_OUTPUT,
+                {
+                    "crash_info": {
+                        "type": "EXCEPTION_ACCESS_VIOLATION_READ",
+                        "crashing_thread": 0,
+                    },
+                    "threads": MINIMAL_SYMBOLICATE_OUTPUT["threads"],
+                    "system_info": {"os": "Windows NT"},
+                },
+                id="all_mapped_keys",
+            ),
+            pytest.param(
+                # These fields are part of symbolicate-stacks' output, but they're also
+                # separate crash annotations that other processor rules copy into the
+                # processed crash, so they aren't mapped into ``json_dump``. They're
+                # also not part of a processed crash report's ``json_dump``, which
+                # we're trying to mirror. See:
+                # https://github.com/mozilla/symbolicate-stacks/blob/029fef6b64c50912e7d98ae90b1c63f00234b808/lib/src/signature.rs#L11-L35
+                {
+                    **MINIMAL_SYMBOLICATE_OUTPUT,
+                    "java_exception": {"exception": {"values": []}},
+                    "oom_allocation_size": 1024,
+                    "hang": "1",
+                },
+                {
+                    "crash_info": {
+                        "type": "EXCEPTION_ACCESS_VIOLATION_READ",
+                        "crashing_thread": 0,
+                    },
+                    "threads": MINIMAL_SYMBOLICATE_OUTPUT["threads"],
+                    "system_info": {"os": "Windows NT"},
+                },
+                id="annotation_keys_not_mapped",
+            ),
+            pytest.param(
+                # e.g. ``StackTraces`` with only ``crash_type``; symbolicate-stacks
+                # omits ``threads`` when there are none
+                {"reason": "SIGSEGV", "crashing_thread": 0},
+                {"crash_info": {"type": "SIGSEGV", "crashing_thread": 0}},
+                id="no_threads",
+            ),
+            pytest.param(
+                # ``run_symbolicate`` returns ``{}`` when symbolicate-stacks fails
+                {},
+                {},
+                id="empty_output",
+            ),
+        ],
+    )
+    def test_convert_to_json_dump(self, tmp_path, output, expected):
+        # Keys missing from the output are omitted from ``json_dump`` rather than
+        # included but empty
+        rule = SymbolicateRule(symbol_cache_path=str(tmp_path / "cache"))
+
+        assert rule.convert_to_json_dump(output) == expected
 
 
 class TestThreadCountRule:
