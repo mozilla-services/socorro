@@ -1042,6 +1042,28 @@ class TestMinidumpStackwalkRule:
         assert processed_crash["mdsw_status_string"] == "EmptyMinidump"
         assert processed_crash["mdsw_stderr"] == "Shortcut for 0-bytes minidump."
 
+    @pytest.mark.parametrize(
+        "processed_crash, expected",
+        [
+            # Crash reports run the stackwalker
+            ({"submission_type": "report"}, True),
+            # Crashes without a ``submission_type`` are crash reports
+            ({}, True),
+            # Crash pings don't run the stackwalker
+            ({"submission_type": "ping"}, False),
+        ],
+    )
+    def test_predicate(self, tmp_path, processed_crash, expected):
+        rule = MinidumpStackwalkRule(
+            symbol_tmp_path=str(tmp_path / "tmp"),
+            symbol_cache_path=str(tmp_path / "cache"),
+        )
+        raw_crash = {"uuid": example_uuid}
+        status = Status()
+
+        ret = rule.predicate(raw_crash, {}, processed_crash, str(tmp_path), status)
+        assert ret is expected
+
     def test_get_version_with_version_json(self, tmp_path):
         command_path = str(tmp_path / "minidump-stackwalk")
         with open(command_path + ".version.json", "w") as fp:
