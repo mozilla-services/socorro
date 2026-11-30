@@ -806,6 +806,64 @@ the commands and scripts that ``process_crashes.sh`` uses. They are described
 below.
 
 
+Processing a crash report as a crash ping
+-----------------------------------------
+
+Until crash pings are ingested into Socorro (`CRINGE-368
+<https://mozilla-hub.atlassian.net/browse/CRINGE-368>`__), there aren't any
+crash pings to fetch with ``bin/process_crashes.sh``. Once they are, you'll be able to process
+a crash ping by its crash id, the same way as a crash report.
+
+In the meantime, you can process a crash report as if it were a crash ping.
+This runs the crash ping processing path (see :ref:`symbolicate-chapter`) on
+real ``StackTraces`` data.
+
+You need an `API token`_ with protected data access, since ``StackTraces`` is a
+protected crash annotation.
+
+1. Pick a recent crash report that has a ``StackTraces`` crash annotation. This
+   Super Search query finds crash reports from the last week whose
+   ``crash_report_keys`` include ``StackTraces``:
+
+   `<https://crash-stats.mozilla.org/search/?crash_report_keys=StackTraces>`__
+
+   Use a crash report you haven't processed in your local dev environment
+   before. Otherwise the processor starts from the existing processed crash, so
+   fields from processing it as a crash report (like ``mdsw_*``) are left in it.
+
+2. Run ``bin/process_crashes.sh`` with ``--pause`` so you can edit the crash
+   data before it's uploaded:
+
+   .. code-block:: shell
+
+      app@socorro:/app$ bin/process_crashes.sh --pause CRASHID
+
+3. While it's paused, edit the crash data in ``crashdata_tryit_tmp/`` in your
+   Socorro repository so the processor treats it as a crash ping:
+
+   * In the raw crash (``v1/raw_crash/YYYYMMDD/CRASHID``), add
+     ``"submission_type": "ping"``.
+   * Replace the contents of ``v1/dump_names/CRASHID`` with ``[]``.
+   * Delete the minidump files, if any were fetched (``v1/dump/CRASHID`` and
+     any other ``v1/upload_file_minidump_*/CRASHID`` files).
+
+4. Press any key to continue. The script uploads the crash data and publishes
+   the crash id to the queue.
+
+5. Run the processor and webapp with ``just run`` to process the crash ping.
+
+In the processed crash, ``submission_type`` should be ``ping``, ``json_dump``
+should come from ``symbolicate-stacks``, and the ``symbolicate_*`` fields should
+be set instead of the ``mdsw_*`` fields. You can compare the signature with the
+crash report's signature in Crash Stats.
+
+.. Note::
+
+   This is a crash report processed as a crash ping, not a real crash ping. Real
+   crash pings only have crash annotations with ``ping`` scope, so other fields
+   in the processed crash may differ from a real crash ping's.
+
+
 socorro-cmd fetch_crashids
 --------------------------
 
