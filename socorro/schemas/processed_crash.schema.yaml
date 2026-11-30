@@ -155,7 +155,10 @@ definitions:
 
   json_dump:
     description: >
-      The output of rust-minidump stackwalker.
+      The output of rust-minidump stackwalker for crash reports. For crash pings,
+      the output of symbolicate-stacks converted to this structure, which only
+      includes `crash_info.type`, `crash_info.crashing_thread`, `threads`, and
+      `system_info.os`.
     properties:
       crash_info:
         description: >
@@ -2745,7 +2748,9 @@ properties:
     source_annotation: JSLargeAllocationFailure
   json_dump:
     $ref: "#/definitions/json_dump"
-    description: Output of rust-minidump stackwalker.
+    description: >
+      Output of rust-minidump stackwalker for crash reports, or symbolicate-stacks
+      for crash pings.
     permissions: ["public"]
   last_crash:
     description: >

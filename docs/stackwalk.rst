@@ -1,8 +1,14 @@
+.. _stackwalk-chapter:
+
 minidump-stackwalk
 ==================
 
 Socorro uses ``stackwalker`` from
 `<https://github.com/rust-minidump/rust-minidump>`__.
+
+Socorro uses it to walk and symbolicate the stacks in crash report minidumps.
+Crash pings don't have minidumps, so they're symbolicated by
+``symbolicate-stacks`` instead. See :ref:`symbolicate-chapter`.
 
 
 releases
