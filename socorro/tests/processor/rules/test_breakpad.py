@@ -1736,6 +1736,74 @@ class TestSymbolicateRule:
         )
         assert json.loads(raw_crash_path.read_text()) == raw_crash
 
+    @pytest.mark.parametrize(
+        "returncode, output, expected_json_dump",
+        [
+            pytest.param(
+                0,
+                MINIMAL_SYMBOLICATE_OUTPUT_STR,
+                {
+                    # Keys only in the existing ``json_dump`` are kept
+                    "modules": [{"filename": "xul.dll"}],
+                    # Dicts are merged, with symbolicate-stacks' values taking
+                    # precedence
+                    "crash_info": {
+                        "address": "0x0000000000000000",
+                        "type": "EXCEPTION_ACCESS_VIOLATION_READ",
+                        "crashing_thread": 0,
+                    },
+                    "system_info": {"cpu_arch": "amd64", "os": "Windows NT"},
+                    # Other values are replaced
+                    "threads": MINIMAL_SYMBOLICATE_OUTPUT["threads"],
+                },
+                id="success",
+            ),
+            pytest.param(
+                1,
+                None,
+                {
+                    # If symbolicate-stacks fails, the existing ``json_dump`` is
+                    # unchanged
+                    "modules": [{"filename": "xul.dll"}],
+                    "crash_info": {"address": "0x0000000000000000", "type": "OLD"},
+                    "system_info": {"cpu_arch": "amd64", "os": "OLD"},
+                    "threads": [{"frames": [{"function": "old_function"}]}],
+                },
+                id="failure",
+            ),
+        ],
+    )
+    def test_action_merges_into_existing_json_dump(
+        self, tmp_path, returncode, output, expected_json_dump
+    ):
+        rule = SymbolicateRule(symbol_cache_path=str(tmp_path / "cache"))
+
+        raw_crash = {"uuid": example_uuid, "StackTraces": STACK_TRACES}
+        processed_crash = {
+            "submission_type": "ping",
+            "json_dump": {
+                "modules": [{"filename": "xul.dll"}],
+                "crash_info": {"address": "0x0000000000000000", "type": "OLD"},
+                "system_info": {"cpu_arch": "amd64", "os": "OLD"},
+                "threads": [{"frames": [{"function": "old_function"}]}],
+            },
+        }
+        status = Status()
+
+        with mock.patch(
+            "socorro.processor.rules.breakpad.subprocess"
+        ) as mock_subprocess:
+            mock_subprocess.run.return_value = ProcessCompletedMock(
+                returncode=returncode, stdout=b"", stderr=b""
+            )
+            if output is not None:
+                output_path = tmp_path / f"{example_uuid}.symbolicate.json"
+                output_path.write_text(output)
+
+            rule.act(raw_crash, {}, processed_crash, str(tmp_path), status)
+
+        assert processed_crash["json_dump"] == expected_json_dump
+
 
 class TestThreadCountRule:
     @pytest.mark.parametrize(

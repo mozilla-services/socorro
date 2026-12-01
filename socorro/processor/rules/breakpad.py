@@ -899,7 +899,17 @@ class SymbolicateRule(Rule):
         # MinidumpStackwalkRule, this sets json_dump even if symbolicate-stacks failed
         # (in which case it's {}).
         output = symbolicate_data.pop("output")
-        processed_crash["json_dump"] = self.convert_to_json_dump(output)
+
+        # Merge into any existing ``json_dump`` rather than replacing it.
+        # Crash pings won't have a ``json_dump`` yet, but crash reports will
+        # from the ``MinidumpStackwalkRule`` after Bug 2083855 (merge strategy
+        # to be refined in that ticket).
+        json_dump = processed_crash.setdefault("json_dump", {})
+        for key, value in self.convert_to_json_dump(output).items():
+            if isinstance(value, dict) and isinstance(json_dump.get(key), dict):
+                json_dump[key].update(value)
+            else:
+                json_dump[key] = value
 
         processed_crash.update(symbolicate_data)
 
