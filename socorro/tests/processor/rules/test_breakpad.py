@@ -1292,13 +1292,13 @@ class TestSymbolicateRule:
     def test_get_version_with_version_json(self, tmp_path):
         command_path = str(tmp_path / "symbolicate-stacks")
         with open(command_path + ".version.json", "w") as fp:
-            json.dump({"sha": "0.4.0", "date": "2026-11-20"}, fp)
+            json.dump({"sha": "0.4.0", "date": "2026-12-01"}, fp)
 
         with mock.patch(
             "socorro.processor.rules.breakpad.execute_process"
         ) as mock_execute_process:
             mock_execute_process.return_value = {
-                "stdout": b"Symbolicate StackTraces from crash annotations...\n",
+                "stdout": b"symbolicate-stacks 0.4.0\n",
                 "stderr": b"",
                 "returncode": 0,
             }
@@ -1307,24 +1307,18 @@ class TestSymbolicateRule:
                 symbol_cache_path=str(tmp_path / "cache"),
             )
 
-        # symbolicate-stacks doesn't support ``--version``, so it runs ``--help`` to
-        # check the binary runs
-        mock_execute_process.assert_called_once_with(
-            f"{command_path} --help", timeout=rule.kill_timeout
+        assert (
+            rule.symbolicate_version == "symbolicate-stacks 0.4.0 (2026-12-01 0.4.0)"
         )
-        assert rule.symbolicate_version == "symbolicate-stacks 0.4.0 (2026-11-20 0.4.0)"
 
     def test_get_version_without_version_json(self, tmp_path):
-        # symbolicate-stacks doesn't support ``--version`` yet, so the ``version.json``
-        # file is the only source of version information. See
-        # https://github.com/mozilla-services/socorro-stackwalk/pull/25#discussion_r4672118024
         command_path = str(tmp_path / "symbolicate-stacks")
 
         with mock.patch(
             "socorro.processor.rules.breakpad.execute_process"
         ) as mock_execute_process:
             mock_execute_process.return_value = {
-                "stdout": b"Symbolicate StackTraces from crash annotations...\n",
+                "stdout": b"symbolicate-stacks 0.4.0\n",
                 "stderr": b"",
                 "returncode": 0,
             }
@@ -1333,9 +1327,10 @@ class TestSymbolicateRule:
                 symbol_cache_path=str(tmp_path / "cache"),
             )
 
-        assert rule.symbolicate_version == "symbolicate-stacks (unknown version)"
+        # No trailing space when there's no ``version.json`` file
+        assert rule.symbolicate_version == "symbolicate-stacks 0.4.0"
 
-    def test_get_version_help_fails(self, tmp_path):
+    def test_get_version_fails(self, tmp_path):
         command_path = str(tmp_path / "symbolicate-stacks")
 
         with mock.patch(

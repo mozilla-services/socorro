@@ -38,8 +38,7 @@ ls -l "${TARGETDIR}"
 
 # Make sure it runs and reports version
 ${TARGETDIR}/minidump-stackwalk --version
-# symbolicate-stacks doesn't support --version yet, so --help is the "does it run at all" check.
-${TARGETDIR}/symbolicate-stacks --help > /dev/null
+${TARGETDIR}/symbolicate-stacks --version
 
 # Clean up
 popd

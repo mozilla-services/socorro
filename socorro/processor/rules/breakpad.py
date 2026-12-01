@@ -673,28 +673,19 @@ class SymbolicateRule(Rule):
         return self.generate_repr(keys=keys)
 
     def get_version(self):
-        # symbolicate-stacks doesn't support --version yet, so run --help to make sure
-        # the binary runs (to fail early at startup like MinidumpStackwalkRule does) and
-        # get the version from the version.json file.
-        # TODO: Update to match MinidumpStackwalkRule.get_version once it does. See
-        # https://github.com/mozilla-services/socorro-stackwalk/pull/25#discussion_r4672118024
-        command_line = f"{self.command_path} --help"
+        command_line = f"{self.command_path} --version"
         ret = execute_process(command_line, timeout=self.kill_timeout)
         if ret["returncode"] != 0:
             raise CommandError(
                 "SymbolicateRule: unknown error when getting version: "
                 + f"{ret['returncode']} {ret['stdout']}"
             )
+        version = ret["stdout"].decode("utf-8").strip()
 
-        name = os.path.basename(self.command_path)
+        # If there's a JSON file, then that has version information about the
+        # symbolicate-stacks that we installed, so tack that information on
         suffix = get_version_json_suffix(self.command_path)
-        if not suffix:
-            return f"{name} (unknown version)"
-        # The version.json "sha" is the release tag, so use it as the version number too,
-        # e.g. "symbolicate-stacks 0.4.0 (2026-11-20 0.4.0)".
-        with open(self.command_path + ".version.json") as fp:
-            sha = json.load(fp)["sha"]
-        return f"{name} {sha} {suffix}"
+        return f"{version} {suffix}" if suffix else version
 
     def build_directories(self):
         os.makedirs(self.symbol_cache_path, exist_ok=True)
