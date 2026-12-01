@@ -617,6 +617,24 @@ class TestTelemetryGcsCrashStorage:
             },
         }
 
+    @pytest.mark.parametrize(
+        "processed_crash, expected",
+        [
+            pytest.param({"submission_type": "report"}, True, id="crash_report"),
+            # Crash reports processed before ``submission_type`` was added don't have
+            # it. They can still be saved here, e.g. when reprocessed with the
+            # ``regenerate_signature`` ruleset, which only regenerates the signature
+            # of the existing processed crash and doesn't run any of the other
+            # default processing rules like ``SubmissionTypeRule``.
+            pytest.param({}, True, id="legacy_crash_report"),
+            pytest.param({"submission_type": "ping"}, False, id="crash_ping"),
+        ],
+    )
+    def test_should_save_processed_crash(self, processed_crash, expected):
+        crashstorage = build_instance_from_settings(TELEMETRY_SETTINGS)
+
+        assert crashstorage.should_save_processed_crash(processed_crash) is expected
+
     def test_get_processed_crash(self, gcs_helper):
         crashstorage = build_instance_from_settings(TELEMETRY_SETTINGS)
         bucket = TELEMETRY_SETTINGS["options"]["bucket"]

@@ -127,11 +127,27 @@ class CrashStorageBase:
         Saves a processed crash to crash storage. This includes the raw crash
         data in case the crash storage combines the two.
 
+        This saves unconditionally; callers should check
+        ``should_save_processed_crash`` first.
+
         :param raw_crash: the raw crash data (no dumps)
         :param processed_crash: the processed crash data
 
         """
         raise NotImplementedError("save_processed_crash not implemented")
+
+    def should_save_processed_crash(self, processed_crash):
+        """Returns whether this crash storage should save the processed crash
+
+        The processor checks this before calling ``save_processed_crash``, so crash
+        storage classes can opt out of saving some processed crashes.
+
+        :param processed_crash: the processed crash data
+
+        :returns: bool
+
+        """
+        return True
 
     def get_raw_crash(self, crash_id):
         """Fetch raw crash

@@ -46,3 +46,8 @@ Things to know
 6. Crash report data is ingested into Telemetry in a batch job that runs once a
    day. The ``telemetry.socorro_crash`` data set lags behind what you see on
    Crash Stats website.
+
+7. Only crash reports are exported to ``telemetry.socorro_crash``; crash pings
+   aren't. Among other things, this data set is used for crash report
+   correlations (see :ref:`correlations-chapter`), which rely on some fields
+   that are exclusively in crash reports.

@@ -38,6 +38,45 @@ downloading SYM files in ``SYMBOL_TMP_PATH`` and cache SYM files that have been
 completely downloaded for a while in ``SYMBOL_CACHE_PATH``. SYM files are big,
 so you want to volume mount those paths into the Docker container.
 
+The stackwalker only runs for crashes that have minidumps, so it doesn't run for
+crash pings or crash reports without minidumps (like Java crash reports).
+
+
+symbolicate-stacks
+==================
+
+The ``SymbolicateRule`` processor rule runs ``symbolicate-stacks`` as a
+subprocess to symbolicate the stacks in the ``StackTraces`` crash annotation.
+It converts the output into ``json_dump`` so the rest of the processor rules
+and signature generation work the same way they do for crash reports.
+
+The ``symbolicate-stacks`` binary is added to the Docker image in
+``/stackwalk-rust/`` alongside the stackwalker. It uses the same symbols servers
+as the stackwalker and caches symbols files in a subdirectory of
+``SYMBOLS_CACHE_PATH``.
+
+See :ref:`symbolicate-chapter` for details.
+
+
+Crash pings
+===========
+
+The processor tells crash pings apart from crash reports using the
+``submission_type`` field, which the collector sets to ``ping`` or ``report``.
+``SubmissionTypeRule`` copies it to the processed crash, and defaults to
+``report`` for crash reports that don't have it.
+
+Crash pings are processed with the same ``default`` ruleset as crash reports,
+with these differences:
+
+* ``MinidumpStackwalkRule`` doesn't run, since crash pings don't have minidumps.
+* ``SymbolicateRule`` runs ``symbolicate-stacks`` if the crash ping has a
+  ``StackTraces`` crash annotation. It adds a processor note if ``StackTraces``
+  is missing (except for Java crashes, which don't have it) or isn't a JSON
+  object.
+* Crash pings aren't saved to the telemetry bucket, so they're not in the
+  ``telemetry.socorro_crash`` data set. See :ref:`telemetry-chapter`.
+
 
 Running in a local dev environment
 ==================================

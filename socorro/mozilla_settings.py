@@ -13,7 +13,6 @@ import tempfile
 
 from everett.manager import ConfigManager, ListOf, parse_data_size, parse_time_period
 
-
 _config = ConfigManager.basic_config()
 
 
@@ -294,6 +293,40 @@ STACKWALKER = {
         default=os.path.join(tempfile.gettempdir(), "symbols", "tmp"),
         doc="Directory to use for temporary storage of files being downloaded.",
     ),
+}
+
+
+# SymbolicateRule configuration
+SYMBOLICATOR = {
+    "command_path": _config(
+        "SYMBOLICATOR_COMMAND_PATH",
+        default="/stackwalk-rust/symbolicate-stacks",
+        doc="Absolute path to the symbolicate-stacks binary.",
+    ),
+    # The command line as a list of arguments, each formatted separately. Besides
+    # --input-file and --output-file, symbolicate-stacks takes config as extra
+    # positional arguments, and each argument is one line of TOML. The
+    # SymbolicateRule JSON-encodes each value (i.e. via ``json.dumps``, which yields
+    # valid TOML strings/arrays).
+    "command_line": (
+        "{command_path}",
+        "--input-file={raw_crash_path}",
+        "--output-file={output_path}",
+        "symbol_servers.breakpad = {symbols_urls}",
+        "symbol_servers.windows = {symbols_urls}",
+        "cache.directory = {symbol_cache_path}",
+    ),
+    "kill_timeout": _config(
+        "SYMBOLICATOR_KILL_TIMEOUT",
+        default="2m",
+        parser=or_none(parse_time_period),
+        doc="Timeout in seconds before symbolicate-stacks is killed.",
+    ),
+    # Same symbol servers as minidump-stackwalk
+    "symbols_urls": STACKWALKER["symbols_urls"],
+    # minidump-stackwalker's cache uses different filenames, so the two binaries
+    # can't currently share the same cache.
+    "symbol_cache_path": os.path.join(SYMBOLS_CACHE_PATH, "symbolicate-stacks"),
 }
 
 

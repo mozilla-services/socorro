@@ -155,7 +155,10 @@ definitions:
 
   json_dump:
     description: >
-      The output of rust-minidump stackwalker.
+      The output of rust-minidump stackwalker for crash reports. For crash
+      pings, the output of symbolicate-stacks converted to this structure, which
+      only includes `crash_info.type`, `crash_info.crashing_thread`, `threads`,
+      and `system_info.os`.
     properties:
       crash_info:
         description: >
@@ -2745,7 +2748,9 @@ properties:
     source_annotation: JSLargeAllocationFailure
   json_dump:
     $ref: "#/definitions/json_dump"
-    description: Output of rust-minidump stackwalker.
+    description: >
+      Output of rust-minidump stackwalker for crash reports, or
+      symbolicate-stacks for crash pings.
     permissions: ["public"]
   last_crash:
     description: >
@@ -3243,6 +3248,35 @@ properties:
   submitted_timestamp:
     description: >
       The `submitted_timestamp` from the collector.
+    type: string
+    permissions: ["public"]
+  symbolicate_exit_code:
+    description: >
+      Exit code of the symbolicate-stacks process. Non-zero indicates there was
+      an error.
+    type: integer
+    permissions: ["protected"]
+  symbolicate_status_string:
+    description: >
+      Status of the symbolicate-stacks run. `OK` if it succeeded, otherwise
+      `unknown error`. Details of the error are in the processor notes.
+    type: string
+    permissions: ["public"]
+  symbolicate_stderr:
+    description: >
+      stderr output from symbolicate-stacks.
+    type: string
+    # This can contain paths and other things about the node, as well as parts
+    # of protected crash annotations
+    permissions: ["protected"]
+  symbolicate_success:
+    description: >
+      Indicates whether symbolicate-stacks ran successfully.
+    type: boolean
+    permissions: ["public"]
+  symbolicate_version:
+    description: >
+      Version of symbolicate-stacks used to symbolicate the stacks.
     type: string
     permissions: ["public"]
   system_memory_use_percentage:

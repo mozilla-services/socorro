@@ -35,6 +35,7 @@ and Super Search is located at `<https://crash-stats.mozilla.org/documentation/>
    flows/index
    crashpings
    stackwalk
+   symbolicate
    crashstorage
    crashqueue
    adr_log
