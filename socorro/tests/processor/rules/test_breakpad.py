@@ -1188,50 +1188,43 @@ MINIMAL_SYMBOLICATE_OUTPUT_STR = json.dumps(MINIMAL_SYMBOLICATE_OUTPUT)
 
 class TestSymbolicateRule:
     @pytest.mark.parametrize(
-        "raw_crash_extra, processed_crash, expected, expected_processor_notes",
+        "processed_crash, expected",
         [
-            pytest.param(
-                {"StackTraces": STACK_TRACES},
-                {"submission_type": "report"},
-                False,
-                [],
-                id="crash_report",
-            ),
-            pytest.param(
-                {"StackTraces": STACK_TRACES},
-                {},
-                False,
-                [],
-                id="no_submission_type_i.e._legacy_crash_report",
-            ),
-            pytest.param(
-                {"StackTraces": STACK_TRACES},
-                {"submission_type": "ping"},
-                True,
-                [],
-                id="crash_ping",
-            ),
+            pytest.param({"submission_type": "report"}, False, id="crash_report"),
+            pytest.param({}, False, id="no_submission_type_i.e._legacy_crash_report"),
+            pytest.param({"submission_type": "ping"}, True, id="crash_ping"),
+        ],
+    )
+    def test_predicate(self, tmp_path, processed_crash, expected):
+        rule = SymbolicateRule(symbol_cache_path=str(tmp_path / "cache"))
+        raw_crash = {"uuid": example_uuid, "StackTraces": STACK_TRACES}
+        status = Status()
+
+        ret = rule.predicate(raw_crash, {}, processed_crash, str(tmp_path), status)
+        assert ret is expected
+
+    @pytest.mark.parametrize(
+        "raw_crash_extra, expected_symbolicate_ran, expected_processor_notes",
+        [
+            pytest.param({"StackTraces": STACK_TRACES}, True, [], id="stack_traces"),
             pytest.param(
                 # No ``threads``, but ``crash_type`` still gets symbolicate-stacks
                 # to set ``reason``.
                 {"StackTraces": json.dumps({"crash_type": "SIGSEGV"})},
-                {"submission_type": "ping"},
                 True,
                 [],
-                id="crash_ping_no_threads",
+                id="stack_traces_no_threads",
             ),
             # Native crashes should have ``StackTraces``, so a missing (or empty)
             # ``StackTraces`` gets a note
             pytest.param(
                 {},
-                {"submission_type": "ping"},
                 False,
                 ["SymbolicateRule: StackTraces is missing"],
                 id="missing_stack_traces",
             ),
             pytest.param(
                 {"StackTraces": ""},
-                {"submission_type": "ping"},
                 False,
                 ["SymbolicateRule: StackTraces is missing"],
                 id="empty_stack_traces",
@@ -1240,14 +1233,12 @@ class TestSymbolicateRule:
             # skipped without a note when either Java crash annotation is present
             pytest.param(
                 {"JavaException": '{"exception": {"values": []}}'},
-                {"submission_type": "ping"},
                 False,
                 [],
                 id="missing_stack_traces_java_exception",
             ),
             pytest.param(
                 {"JavaStackTrace": "java.lang.NullPointerException: ..."},
-                {"submission_type": "ping"},
                 False,
                 [],
                 id="missing_stack_traces_java_stack_trace",
@@ -1258,7 +1249,6 @@ class TestSymbolicateRule:
             # variable.
             pytest.param(
                 {"StackTraces": "not json"},
-                {"submission_type": "ping"},
                 False,
                 [
                     "SymbolicateRule: StackTraces is not valid JSON: Expecting value: "
@@ -1268,34 +1258,42 @@ class TestSymbolicateRule:
             ),
             pytest.param(
                 {"StackTraces": "null"},
-                {"submission_type": "ping"},
                 False,
                 ["SymbolicateRule: StackTraces is not a JSON object"],
                 id="null",
             ),
             pytest.param(
                 {"StackTraces": "[]"},
-                {"submission_type": "ping"},
                 False,
                 ["SymbolicateRule: StackTraces is not a JSON object"],
                 id="not_an_object",
             ),
         ],
     )
-    def test_predicate(
+    def test_action_stack_traces(
         self,
         tmp_path,
         raw_crash_extra,
-        processed_crash,
-        expected,
+        expected_symbolicate_ran,
         expected_processor_notes,
     ):
         rule = SymbolicateRule(symbol_cache_path=str(tmp_path / "cache"))
         raw_crash = {"uuid": example_uuid, **raw_crash_extra}
+        processed_crash = {"submission_type": "ping"}
         status = Status()
 
-        ret = rule.predicate(raw_crash, {}, processed_crash, str(tmp_path), status)
-        assert ret is expected
+        with mock.patch(
+            "socorro.processor.rules.breakpad.subprocess"
+        ) as mock_subprocess:
+            mock_subprocess.run.return_value = ProcessCompletedMock(
+                returncode=0, stdout=b"", stderr=b""
+            )
+            output_path = tmp_path / f"{example_uuid}.symbolicate.json"
+            output_path.write_text(MINIMAL_SYMBOLICATE_OUTPUT_STR)
+
+            rule.act(raw_crash, {}, processed_crash, str(tmp_path), status)
+
+        assert mock_subprocess.run.called is expected_symbolicate_ran
         assert status.notes == expected_processor_notes
 
     def test_get_version_with_version_json(self, tmp_path):

@@ -70,9 +70,10 @@ Crash pings are processed with the same ``default`` ruleset as crash reports,
 with these differences:
 
 * ``MinidumpStackwalkRule`` doesn't run, since crash pings don't have minidumps.
-* ``SymbolicateRule`` runs if the crash ping has a ``StackTraces`` crash
-  annotation. It adds a processor note if ``StackTraces`` is missing (except for
-  Java crashes, which don't have it) or isn't a JSON object.
+* ``SymbolicateRule`` runs ``symbolicate-stacks`` if the crash ping has a
+  ``StackTraces`` crash annotation. It adds a processor note if ``StackTraces``
+  is missing (except for Java crashes, which don't have it) or isn't a JSON
+  object.
 * Crash pings aren't saved to the telemetry bucket, so they're not in the
   ``telemetry.socorro_crash`` data set. See :ref:`telemetry-chapter`.
 

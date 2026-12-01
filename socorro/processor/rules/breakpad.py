@@ -844,9 +844,9 @@ class SymbolicateRule(Rule):
     def predicate(self, raw_crash, dumps, processed_crash, tmpdir, status):
         # Only crash pings for now; crash reports will be handled by
         # MinidumpStackwalkRule until CRINGE-456
-        if processed_crash.get("submission_type") != "ping":
-            return False
+        return processed_crash.get("submission_type") == "ping"
 
+    def action(self, raw_crash, dumps, processed_crash, tmpdir, status):
         stack_traces = raw_crash.get("StackTraces")
         if not stack_traces:
             # Java crashes don't have StackTraces, so only add a note for native
@@ -856,23 +856,20 @@ class SymbolicateRule(Rule):
             )
             if not is_java_crash:
                 status.add_note("SymbolicateRule: StackTraces is missing")
-            return False
+            return
 
         # symbolicate-stacks treats malformed StackTraces as empty and exits 0, so
-        # check it's usable here
+        # check it's usable before running it
         try:
             parsed = json.loads(stack_traces)
         except (TypeError, ValueError) as exc:
             status.add_note(f"SymbolicateRule: StackTraces is not valid JSON: {exc}")
-            return False
+            return
 
         if not isinstance(parsed, Mapping):
             status.add_note("SymbolicateRule: StackTraces is not a JSON object")
-            return False
+            return
 
-        return True
-
-    def action(self, raw_crash, dumps, processed_crash, tmpdir, status):
         crash_id = raw_crash["uuid"]
 
         # Save crash annotations (which include StackTraces) to disk for
