@@ -437,14 +437,7 @@ class TelemetryGcsCrashStorage(GcsCrashStorage):
 
         For historical reasons, we then add some additional fields manually.
 
-        Processed crashes that ``should_save_processed_crash`` excludes aren't saved.
-
         """
-        # The processor checks ``should_save_processed_crash`` before calling this,
-        # but check here too in case this is called directly
-        if not self.should_save_processed_crash(processed_crash):
-            return
-
         # Reduce processed crash to public-only fields
         public_data = self.processed_crash_reducer.traverse(document=processed_crash)
 

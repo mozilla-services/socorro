@@ -127,6 +127,9 @@ class CrashStorageBase:
         Saves a processed crash to crash storage. This includes the raw crash
         data in case the crash storage combines the two.
 
+        This saves unconditionally; callers should check
+        ``should_save_processed_crash`` first.
+
         :param raw_crash: the raw crash data (no dumps)
         :param processed_crash: the processed crash data
 

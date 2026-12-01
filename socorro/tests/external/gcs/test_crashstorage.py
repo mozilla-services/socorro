@@ -635,27 +635,6 @@ class TestTelemetryGcsCrashStorage:
 
         assert crashstorage.should_save_processed_crash(processed_crash) is expected
 
-    def test_save_processed_crash_excludes_crash_pings(self, gcs_helper):
-        # The processor skips destinations based on ``should_save_processed_crash``,
-        # but ``save_processed_crash`` also checks it in case it's called directly
-        crashstorage = build_instance_from_settings(TELEMETRY_SETTINGS)
-        bucket = TELEMETRY_SETTINGS["options"]["bucket"]
-        now = utc_now()
-        crash_id = create_new_ooid(timestamp=now)
-        gcs_helper.create_bucket(bucket)
-
-        crashstorage.save_processed_crash(
-            raw_crash={"submitted_timestamp": date_to_string(now)},
-            processed_crash={
-                "uuid": crash_id,
-                "completed_datetime": date_to_string(now),
-                "signature": "now_this_is_a_signature",
-                "submission_type": "ping",
-            },
-        )
-
-        assert gcs_helper.list(bucket_name=bucket) == []
-
     def test_get_processed_crash(self, gcs_helper):
         crashstorage = build_instance_from_settings(TELEMETRY_SETTINGS)
         bucket = TELEMETRY_SETTINGS["options"]["bucket"]
