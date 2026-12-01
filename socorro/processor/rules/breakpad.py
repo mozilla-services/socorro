@@ -391,8 +391,9 @@ class MinidumpStackwalkRule(Rule):
         return self.generate_repr(keys=keys)
 
     def predicate(self, raw_crash, dumps, processed_crash, tmpdir, status):
-        # Crash pings have no minidump; SymbolicateRule handles them
-        return processed_crash.get("submission_type") != "ping"
+        # There's nothing to stackwalk without a minidump (e.g. crash pings and Java
+        # crash reports).
+        return any(dump_name.startswith(self.dump_field) for dump_name in dumps)
 
     def get_version(self):
         command_line = f"{self.command_path} --version"

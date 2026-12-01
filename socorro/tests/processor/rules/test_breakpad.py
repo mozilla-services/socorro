@@ -1047,25 +1047,27 @@ class TestMinidumpStackwalkRule:
         assert processed_crash["mdsw_stderr"] == "Shortcut for 0-bytes minidump."
 
     @pytest.mark.parametrize(
-        "processed_crash, expected",
+        "dump_names, expected",
         [
-            # Crash reports run the stackwalker
-            ({"submission_type": "report"}, True),
-            # Crashes without a ``submission_type`` are crash reports
-            ({}, True),
-            # Crash pings don't run the stackwalker
-            ({"submission_type": "ping"}, False),
+            pytest.param(["upload_file_minidump"], True, id="minidump"),
+            pytest.param(
+                ["upload_file_minidump_browser"], True, id="additional_minidump"
+            ),
+            # e.g. crash pings and Java crash reports
+            pytest.param([], False, id="no_dumps"),
+            pytest.param(["memory_report"], False, id="no_minidump"),
         ],
     )
-    def test_predicate(self, tmp_path, processed_crash, expected):
+    def test_predicate(self, tmp_path, dump_names, expected):
         rule = MinidumpStackwalkRule(
             symbol_tmp_path=str(tmp_path / "tmp"),
             symbol_cache_path=str(tmp_path / "cache"),
         )
         raw_crash = {"uuid": example_uuid}
+        dumps = {name: str(tmp_path / name) for name in dump_names}
         status = Status()
 
-        ret = rule.predicate(raw_crash, {}, processed_crash, str(tmp_path), status)
+        ret = rule.predicate(raw_crash, dumps, {}, str(tmp_path), status)
         assert ret is expected
 
     def test_get_version_with_version_json(self, tmp_path):

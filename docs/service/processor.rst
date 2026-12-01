@@ -38,8 +38,8 @@ downloading SYM files in ``SYMBOL_TMP_PATH`` and cache SYM files that have been
 completely downloaded for a while in ``SYMBOL_CACHE_PATH``. SYM files are big,
 so you want to volume mount those paths into the Docker container.
 
-The stackwalker only runs for crash reports. It doesn't run for crash pings,
-which don't have minidumps.
+The stackwalker only runs for crashes that have minidumps, so it doesn't run for
+crash pings or crash reports without minidumps (like Java crash reports).
 
 
 symbolicate-stacks
