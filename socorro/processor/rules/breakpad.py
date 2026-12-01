@@ -754,8 +754,14 @@ class SymbolicateRule(Rule):
                     )
 
                 if failure_reason is None and not isinstance(output, Mapping):
-                    failure_reason = (
-                        f"failed: {returncode}: unexpected output: {str(output)[:200]}"
+                    # Processor notes are public and the output could contain
+                    # protected data, so log the output instead of putting it in the
+                    # note
+                    failure_reason = f"failed: {returncode}: unexpected output"
+                    self.logger.warning(
+                        "SymbolicateRule: unexpected output (%s): %s",
+                        crash_id,
+                        str(output)[:200],
                     )
                     output = {}
             else:

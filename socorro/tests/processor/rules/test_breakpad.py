@@ -1513,18 +1513,20 @@ class TestSymbolicateRule:
             )
 
     @pytest.mark.parametrize(
-        "returncode, output, expected_processor_note",
+        "returncode, output, expected_processor_note, expected_logs",
         [
             pytest.param(
                 1,
                 None,
                 "SymbolicateRule: symbolicate-stacks: failed: 1: unknown error",
+                [],
                 id="symbolication_failed",
             ),
             pytest.param(
                 101,
                 None,
                 "SymbolicateRule: symbolicate-stacks: failed: 101: unknown error",
+                [],
                 id="panic",
             ),
             pytest.param(
@@ -1532,6 +1534,7 @@ class TestSymbolicateRule:
                 None,
                 "SymbolicateRule: symbolicate-stacks: failed: -6: killed by subprocess "
                 + "signal 6",
+                [],
                 id="killed_by_signal",
             ),
             # symbolicate-stacks creates the output file before symbolicating and
@@ -1543,6 +1546,7 @@ class TestSymbolicateRule:
                 0,
                 None,
                 "SymbolicateRule: symbolicate-stacks: failed: 0: missing output",
+                [],
                 id="missing_output",
             ),
             # symbolicate-stacks writes its output in a single write and panics (exit
@@ -1559,6 +1563,7 @@ class TestSymbolicateRule:
                 "SymbolicateRule: symbolicate-stacks: failed: 0: non-json output: "
                 + "Expecting property name enclosed in double quotes: line 1 column 2 "
                 + "(char 1)",
+                [],
                 id="non_json_output",
             ),
             # symbolicate-stacks always outputs a JSON object (its ``Input`` struct
@@ -1570,14 +1575,22 @@ class TestSymbolicateRule:
             pytest.param(
                 0,
                 "[]",
-                "SymbolicateRule: symbolicate-stacks: failed: 0: unexpected output: []",
+                "SymbolicateRule: symbolicate-stacks: failed: 0: unexpected output",
+                [f"SymbolicateRule: unexpected output ({example_uuid}): []"],
                 id="unexpected_output",
             ),
         ],
     )
     def test_run_symbolicate_failures(
-        self, tmp_path, returncode, output, expected_processor_note
+        self,
+        tmp_path,
+        caplogpp,
+        returncode,
+        output,
+        expected_processor_note,
+        expected_logs,
     ):
+        caplogpp.set_level("DEBUG")
         rule = SymbolicateRule(symbol_cache_path=str(tmp_path / "cache"))
 
         raw_crash = {"uuid": example_uuid, "StackTraces": STACK_TRACES}
@@ -1603,6 +1616,10 @@ class TestSymbolicateRule:
             assert processed_crash["symbolicate_success"] is False
             assert processed_crash["json_dump"] == {}
             assert status.notes == [expected_processor_note]
+
+            msgs = [rec.message for rec in caplogpp.records]
+            for expected_log in expected_logs:
+                assert expected_log in msgs
 
             mm.assert_incr(
                 "socorro.processor.symbolicate.run",
