@@ -11,9 +11,8 @@
 set -euo pipefail
 
 # This should be a url to a .tar.gz file from the release page:
-# https://github.com/rust-minidump/rust-minidump/releases
-# TODO(bdanforth): Update this URL once Bug 2054202 is done.
-URL="http://host.docker.internal:8000/socorro-stackwalker-84f84cf.2026-11-24.tar.gz"
+# https://github.com/mozilla-services/socorro-stackwalk/releases
+URL="https://github.com/mozilla-services/socorro-stackwalk/releases/download/v20261201.0/socorro-stackwalker-a6c9a54.2026-12-01.tar.gz"
 
 TARFILE="stackwalker.tar.gz"
 TARGETDIR="/stackwalk-rust"
