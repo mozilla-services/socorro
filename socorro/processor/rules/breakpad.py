@@ -255,7 +255,8 @@ class TruncateStacksRule(Rule):
 def execute_process(command_line, timeout=120):
     """Executes process and returns completed process data.
 
-    :param command_line: the complete command line to run
+    :param command_line: the complete command line to run, either as a string (which
+        is split into arguments with shell-like syntax) or as a list of arguments
     :param timeout: the timeout in seconds for the command to complete before it's
         killed; defaults to 120 seconds
 
@@ -263,8 +264,11 @@ def execute_process(command_line, timeout=120):
         keys
 
     """
-    # Tokenize the command line into args
-    args = shlex.split(command_line, comments=False, posix=True)
+    if isinstance(command_line, str):
+        # Tokenize the command line into args
+        args = shlex.split(command_line, comments=False, posix=True)
+    else:
+        args = list(command_line)
     try:
         completed = subprocess.run(args, timeout=timeout, capture_output=True)
         ret = {
@@ -638,12 +642,12 @@ class SymbolicateRule(Rule):
         # This is the location it gets put in the Docker image
         command_path="/stackwalk-rust/symbolicate-stacks",
         command_line=(
-            "{command_path} "
-            + "--input-file={raw_crash_path} "
-            + "--output-file={output_path} "
-            + "'symbol_servers.breakpad = {symbols_urls}' "
-            + "'symbol_servers.windows = {symbols_urls}' "
-            + "'cache.directory = {symbol_cache_path}'"
+            "{command_path}",
+            "--input-file={raw_crash_path}",
+            "--output-file={output_path}",
+            "symbol_servers.breakpad = {symbols_urls}",
+            "symbol_servers.windows = {symbols_urls}",
+            "cache.directory = {symbol_cache_path}",
         ),
         kill_timeout=600,
         symbol_cache_path="/tmp/symbols/symbolicate-stacks",
@@ -674,7 +678,7 @@ class SymbolicateRule(Rule):
         return self.generate_repr(keys=keys)
 
     def get_version(self):
-        command_line = f"{self.command_path} --version"
+        command_line = [self.command_path, "--version"]
         ret = execute_process(command_line, timeout=self.kill_timeout)
         if ret["returncode"] != 0:
             raise CommandError(
@@ -697,7 +701,7 @@ class SymbolicateRule(Rule):
         :param raw_crash_path: the absolute path to the crash annotations file
         :param output_path: the absolute path to where the output will go
 
-        :returns: command line as a string
+        :returns: command line as a list of arguments
 
         """
         # NOTE: If we ever add new configuration variables, we'll need
@@ -715,7 +719,7 @@ class SymbolicateRule(Rule):
             "raw_crash_path": raw_crash_path,
             "output_path": output_path,
         }
-        return self.command_line.format(**params)
+        return [arg.format(**params) for arg in self.command_line]
 
     def run_symbolicate(
         self, crash_id, command_path, command_line, output_path, status

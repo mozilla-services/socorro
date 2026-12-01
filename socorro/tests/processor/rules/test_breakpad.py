@@ -4,7 +4,6 @@
 
 import copy
 import json
-import shlex
 from unittest import mock
 
 import pytest
@@ -187,6 +186,14 @@ def test_execute_process_timeout():
     assert ret["stdout"] == b""
     assert ret["stderr"] == b""
     assert ret["returncode"] == -9
+
+
+def test_execute_process_list():
+    # A list of arguments is passed as is
+    ret = execute_process(["echo", "foo 'bar' baz"])
+    assert ret["stdout"] == b"foo 'bar' baz\n"
+    assert ret["stderr"] == b""
+    assert ret["returncode"] == 0
 
 
 class TestGetVersionJsonSuffix:
@@ -1368,14 +1375,14 @@ class TestSymbolicateRule:
         symbols_urls = (
             '["https://symbols.mozilla.org/try", "http://symbolsserver:8070"]'
         )
-        assert command_line == (
-            "/stackwalk-rust/symbolicate-stacks "
-            + "--input-file=/tmp/crash-id.json "
-            + "--output-file=/tmp/crash-id.symbolicate.json "
-            + f"'symbol_servers.breakpad = {symbols_urls}' "
-            + f"'symbol_servers.windows = {symbols_urls}' "
-            + f"'cache.directory = \"{symbol_cache_path}\"'"
-        )
+        assert command_line == [
+            "/stackwalk-rust/symbolicate-stacks",
+            "--input-file=/tmp/crash-id.json",
+            "--output-file=/tmp/crash-id.symbolicate.json",
+            f"symbol_servers.breakpad = {symbols_urls}",
+            f"symbol_servers.windows = {symbols_urls}",
+            f'cache.directory = "{symbol_cache_path}"',
+        ]
 
     def test_expand_commandline_no_symbols_urls(self, tmp_path):
         rule = SymbolicateRule(
@@ -1387,14 +1394,12 @@ class TestSymbolicateRule:
             output_path="/tmp/crash-id.symbolicate.json",
         )
 
-        assert "'symbol_servers.breakpad = []'" in command_line
-        assert "'symbol_servers.windows = []'" in command_line
+        assert "symbol_servers.breakpad = []" in command_line
+        assert "symbol_servers.windows = []" in command_line
 
     def test_expand_commandline_toml_args(self, tmp_path):
-        # symbolicate-stacks reads each config argument as one line of TOML. The rule
-        # builds a single ``command_line`` string, and ``execute_process`` splits it into
-        # arguments with ``shlex.split``. This test ensures the final ``command_line``
-        # string is formatted properly, including having valid TOML for the config arguments.
+        # symbolicate-stacks reads each config argument as one line of TOML. This
+        # checks that each config argument parses as TOML to the expected value.
         symbol_cache_path = str(tmp_path / "cache")
         symbols_urls = ["https://symbols.mozilla.org/try", "http://symbolsserver:8070"]
         rule = SymbolicateRule(
@@ -1405,14 +1410,13 @@ class TestSymbolicateRule:
             raw_crash_path="/tmp/crash-id.json",
             output_path="/tmp/crash-id.symbolicate.json",
         )
-        args = shlex.split(command_line, comments=False, posix=True)
 
-        assert args[:3] == [
+        assert command_line[:3] == [
             "/stackwalk-rust/symbolicate-stacks",
             "--input-file=/tmp/crash-id.json",
             "--output-file=/tmp/crash-id.symbolicate.json",
         ]
-        assert [tomllib.loads(arg) for arg in args[3:]] == [
+        assert [tomllib.loads(arg) for arg in command_line[3:]] == [
             {"symbol_servers": {"breakpad": symbols_urls}},
             {"symbol_servers": {"windows": symbols_urls}},
             {"cache": {"directory": symbol_cache_path}},

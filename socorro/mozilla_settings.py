@@ -303,19 +303,18 @@ SYMBOLICATOR = {
         default="/stackwalk-rust/symbolicate-stacks",
         doc="Absolute path to the symbolicate-stacks binary.",
     ),
-    # Besides --input-file and --output-file, symbolicate-stacks takes config as extra
-    # positional arguments, and each argument is one line of TOML. The SymbolicateRule
-    # must JSON-encode each value (i.e. via ``json.dumps``, which yields valid TOML
-    # strings/arrays). Each line is wrapped in single quotes, because ``execute_process``
-    # splits the command string with ``shlex.split``, which would otherwise break each
-    # TOML line apart at its spaces.
+    # The command line as a list of arguments, each formatted separately. Besides
+    # --input-file and --output-file, symbolicate-stacks takes config as extra
+    # positional arguments, and each argument is one line of TOML. The
+    # SymbolicateRule JSON-encodes each value (i.e. via ``json.dumps``, which yields
+    # valid TOML strings/arrays).
     "command_line": (
-        "{command_path} "
-        + "--input-file={raw_crash_path} "
-        + "--output-file={output_path} "
-        + "'symbol_servers.breakpad = {symbols_urls}' "
-        + "'symbol_servers.windows = {symbols_urls}' "
-        + "'cache.directory = {symbol_cache_path}'"
+        "{command_path}",
+        "--input-file={raw_crash_path}",
+        "--output-file={output_path}",
+        "symbol_servers.breakpad = {symbols_urls}",
+        "symbol_servers.windows = {symbols_urls}",
+        "cache.directory = {symbol_cache_path}",
     ),
     "kill_timeout": _config(
         "SYMBOLICATOR_KILL_TIMEOUT",
