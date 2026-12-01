@@ -1314,9 +1314,7 @@ class TestSymbolicateRule:
                 symbol_cache_path=str(tmp_path / "cache"),
             )
 
-        assert (
-            rule.symbolicate_version == "symbolicate-stacks 0.4.0 (2026-12-01 0.4.0)"
-        )
+        assert rule.symbolicate_version == "symbolicate-stacks 0.4.0 (2026-12-01 0.4.0)"
 
     def test_get_version_without_version_json(self, tmp_path):
         command_path = str(tmp_path / "symbolicate-stacks")
