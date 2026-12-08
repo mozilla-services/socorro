@@ -482,6 +482,10 @@ class TestTopCrasherViews:
             ("ping", {"PingSubmissionType"}),
             ("report", {"ReportSubmissionType"}),
             (["report", "ping"], {"ReportSubmissionType", "PingSubmissionType"}),
+            (
+                "all",
+                {"MissingSubmissionType", "ReportSubmissionType", "PingSubmissionType"},
+            ),
         ],
     )
     def test_topcrashers_submission_type(

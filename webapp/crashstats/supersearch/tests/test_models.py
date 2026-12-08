@@ -49,11 +49,14 @@ def test_results(model, es_helper, settings):
 
     for default_submission_type in ["!ping", "ping"]:
         settings.SUPERSEARCH_DEFAULT_SUBMISSION_TYPE_FILTER = default_submission_type
-        result = api.get(
-            submission_type=FILTER_ANY, _columns=["uuid"], _facets=["signature"]
-        )
-        assert result["total"] == 3
-        assert {hit["uuid"] for hit in result["hits"]} == set(crash_ids.values())
-        assert result["facets"]["signature"] == [
-            {"term": "test submission types", "count": 3}
-        ]
+        for submission_type in (FILTER_ANY, ["all"]):
+            result = api.get(
+                submission_type=submission_type,
+                _columns=["uuid"],
+                _facets=["signature"],
+            )
+            assert result["total"] == 3
+            assert {hit["uuid"] for hit in result["hits"]} == set(crash_ids.values())
+            assert result["facets"]["signature"] == [
+                {"term": "test submission types", "count": 3}
+            ]

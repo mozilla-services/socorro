@@ -66,10 +66,14 @@ nav .options li a.button {
   padding: 0;
 }
 
-.version-nav .filter li:last-child {
+.version-nav .filter .dataset-select {
   border-left: 1px solid var(--primary-medium);
   margin-left: 0.5em;
   padding-left: 0.8em;
+}
+
+.version-nav .dataset-form {
+  display: inline;
 }
 
 .version-nav .filter optgroup {

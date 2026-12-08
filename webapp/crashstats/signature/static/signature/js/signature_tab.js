@@ -1,6 +1,7 @@
 /* global SignatureReport */
 
 import { default as Qs } from 'qs';
+import { withSubmissionType } from '../../../../crashstats/static/crashstats/js/socorro/utils.js';
 
 /**
  * Abstract class for a tab to show information on the signature report page.
@@ -188,6 +189,9 @@ SignatureReport.Tab.prototype.loadContent = function (contentElement, option) {
   if (params) {
     // Make the URL for getting the data.
     var url = this.buildUrl(params, option);
+    if (['summary', 'graphs', 'reports', 'aggregations', 'comments'].includes(this.tabName)) {
+      url = withSubmissionType(url).href;
+    }
 
     // Define the returned data type according to whether we are getting a
     // table or a graph.

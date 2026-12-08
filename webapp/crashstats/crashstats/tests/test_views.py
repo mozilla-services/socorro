@@ -8,6 +8,7 @@ import json
 import re
 from unittest import mock
 
+import pytest
 import requests_mock
 import pyquery
 from markus.testing import MetricsMock
@@ -1430,6 +1431,29 @@ class TestProductHomeViews(BaseTestViews):
 
 
 class TestHomeView:
+    @pytest.mark.parametrize("signed_in", [False, True])
+    def test_dataset_preference(self, client, db, settings, user_helper, signed_in):
+        settings.SHOW_DATASET_SELECTOR = False
+        settings.SUPERSEARCH_DEFAULT_SUBMISSION_TYPE_FILTER = "!ping"
+        if signed_in:
+            client.force_login(user_helper.create_user())
+
+        url = reverse("crashstats:set_dataset")
+        assert client.post(url, {"dataset": "pings"}).status_code == 204
+        assert client.post(url, {"dataset": "invalid"}).status_code == 400
+
+        home_url = reverse("crashstats:home")
+        response = client.get(home_url)
+        assert response.status_code == 200
+        assert not pyquery.PyQuery(response.content)("#dataset_select")
+
+        settings.SHOW_DATASET_SELECTOR = True
+        response = client.get(home_url)
+        assert response.status_code == 200
+        doc = pyquery.PyQuery(response.content)
+        assert doc("#dataset_select option[selected]").attr("value") == "pings"
+        assert doc("body").attr("data-submission-type") == "ping"
+
     def test_home_metrics(self, db, client):
         url = reverse("crashstats:home")
         with MetricsMock() as metrics_mock:

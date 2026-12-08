@@ -8,6 +8,7 @@ from django.conf import settings
 
 from crashstats import libproduct
 from crashstats.crashstats import models
+
 from crashstats.supersearch.libsupersearch import (
     SuperSearchStatusModel,
     get_allowed_fields,
@@ -99,6 +100,12 @@ class SuperSearch(ESSocorroMiddleware):
     @property
     def defaults(self):
         return {"submission_type": settings.SUPERSEARCH_DEFAULT_SUBMISSION_TYPE_FILTER}
+
+    def parse_parameters(self, kwargs):
+        # A standalone "all" explicitly bypasses the configured filter.
+        if kwargs.get("submission_type") in ("all", ["all"]):
+            kwargs["submission_type"] = models.FILTER_ANY
+        return super().parse_parameters(kwargs)
 
     def __init__(self):
         self.all_fields = get_supersearch_fields()
