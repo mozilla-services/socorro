@@ -12,7 +12,7 @@ set -euo pipefail
 
 # This should be a url to a .tar.gz file from the release page:
 # https://github.com/mozilla-services/socorro-stackwalk/releases
-URL="https://github.com/mozilla-services/socorro-stackwalk/releases/download/v20261201.0/socorro-stackwalker-a6c9a54.2026-12-01.tar.gz"
+URL="https://github.com/mozilla-services/socorro-stackwalk/releases/download/v20261211.0/socorro-stackwalker-282945d.2026-12-11.tar.gz"
 
 TARFILE="stackwalker.tar.gz"
 TARGETDIR="/stackwalk-rust"
