@@ -30,8 +30,33 @@ $(document).ready(function () {
     return url;
   };
 
-  $('.version-nav').on('change', 'select', function () {
+  $('.version-nav').on('change', 'select:not(#dataset_select)', function () {
     window.location = getURL();
+  });
+
+  $('#dataset_select').on('change', async function () {
+    const select = this;
+    const form = select.form;
+    const data = new FormData(form);
+    select.disabled = true;
+
+    try {
+      const response = await fetch(form.action, { method: 'POST', body: data });
+      if (response.status !== 204) {
+        throw new Error('Dataset preference was not saved');
+      }
+      if (form.hasAttribute('data-apply-to-url')) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('submission_type', select.selectedOptions[0].dataset.submissionType);
+        window.location.assign(url.href);
+      } else {
+        window.location.reload();
+      }
+    } catch {
+      form.reset();
+      select.disabled = false;
+      window.alert('Could not save the dataset selection. Please try again.');
+    }
   });
 
   $('.user-info-button').on('click', function () {

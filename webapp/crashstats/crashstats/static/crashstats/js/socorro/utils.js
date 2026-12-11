@@ -248,3 +248,12 @@ export var socorro = {
     return inputElem.type !== 'text' ? true : false;
   },
 };
+
+export function withSubmissionType(url) {
+  const requestUrl = new URL(url, window.location.href);
+  const submissionType = document.body.dataset.submissionType;
+  if (submissionType && !requestUrl.searchParams.getAll('submission_type').some(Boolean)) {
+    requestUrl.searchParams.set('submission_type', submissionType);
+  }
+  return requestUrl;
+}

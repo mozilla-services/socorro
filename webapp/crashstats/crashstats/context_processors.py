@@ -5,5 +5,25 @@
 from django.conf import settings as django_settings
 
 
+DATASET_SESSION_KEY = "quick_nav_dataset"
+DATASET_FILTERS = {"reports": "!ping", "pings": "ping", "all": "all"}
+
+
 def settings(request):
     return {"settings": django_settings}
+
+
+def quick_nav_dataset(request):
+    # Error pages can be rendered before session middleware has run.
+    session = getattr(request, "session", {})
+    dataset = session.get(DATASET_SESSION_KEY)
+    if dataset not in DATASET_FILTERS:
+        default = django_settings.SUPERSEARCH_DEFAULT_SUBMISSION_TYPE_FILTER or "all"
+        dataset = next(
+            (name for name, value in DATASET_FILTERS.items() if value == default), None
+        )
+    return {
+        "quick_nav_dataset": dataset,
+        "quick_nav_submission_type": DATASET_FILTERS.get(dataset, ""),
+        "quick_nav_dataset_filters": DATASET_FILTERS,
+    }

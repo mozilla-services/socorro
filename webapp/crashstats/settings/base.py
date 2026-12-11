@@ -167,6 +167,7 @@ _CONTEXT_PROCESSORS = [
     "django.contrib.messages.context_processors.messages",
     "django.template.context_processors.request",
     "crashstats.crashstats.context_processors.settings",
+    "crashstats.crashstats.context_processors.quick_nav_dataset",
     "crashstats.status.context_processors.status_message",
 ]
 
@@ -339,6 +340,13 @@ SUPERSEARCH_DEFAULT_SUBMISSION_TYPE_FILTER = _config(
         "documents without an explicit submission type, and documents explicitly marked as "
         "reports; in other words, we want to exclude documents explicitly marked as pings."
     ),
+)
+
+SHOW_DATASET_SELECTOR = _config(
+    "SHOW_DATASET_SELECTOR",
+    default="false",
+    parser=parse_bool,
+    doc="Show the dataset selector in the Quick Navigation bar.",
 )
 
 # the number of result filter on tcbs

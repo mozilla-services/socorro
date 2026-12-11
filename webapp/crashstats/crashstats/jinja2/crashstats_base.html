@@ -26,7 +26,7 @@
 
   </head>
 
-  <body>
+  <body data-submission-type="{{ quick_nav_submission_type }}">
     <div class="page-header">
       <a class="title" href="/"><span>Mozilla Crash Stats</span></a>
 
@@ -118,12 +118,28 @@
                       {% if report == 'products' %}selected{% endif %}
                       >Overview</option>
               <option value="topcrasher"
-                      data-url-product="{{ url('topcrashers:topcrashers') }}?product=__PRODUCT__"
-                      data-url-version="{{ url('topcrashers:topcrashers') }}?product=__PRODUCT__&amp;version=__VERSION__"
+                      data-url-product="{{ url('topcrashers:topcrashers') }}?product=__PRODUCT__{% if quick_nav_submission_type %}&amp;{{ make_query_string(submission_type=quick_nav_submission_type) }}{% endif %}"
+                      data-url-version="{{ url('topcrashers:topcrashers') }}?product=__PRODUCT__&amp;version=__VERSION__{% if quick_nav_submission_type %}&amp;{{ make_query_string(submission_type=quick_nav_submission_type) }}{% endif %}"
                       {% if report == 'topcrasher' %}selected{% endif %}
                       >Top Crashers</option>
             </select>
           </li>
+          {% if settings.SHOW_DATASET_SELECTOR %}
+            <li class="dataset-select">
+              <form class="dataset-form" method="post" action="{{ url('crashstats:set_dataset') }}" {% if report == 'topcrasher' %}data-apply-to-url{% endif %}>
+                {% csrf_token %}
+                <label for="dataset_select">Dataset:</label>
+                <select id="dataset_select" name="dataset">
+                  {% if not quick_nav_dataset %}
+                    <option value="" selected disabled>Site default</option>
+                  {% endif %}
+                  {% for dataset, label in [('reports', 'Crash Reports'), ('pings', 'Crash Pings'), ('all', 'All')] %}
+                    <option value="{{ dataset }}" data-submission-type="{{ quick_nav_dataset_filters[dataset] }}" {% if quick_nav_dataset == dataset %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </form>
+            </li>
+          {% endif %}
         </ul>
       {% endblock %}
 

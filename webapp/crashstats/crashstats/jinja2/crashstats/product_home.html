@@ -22,22 +22,23 @@
 
       <div class="body">
         <div id="release_channels">
+          {% set dataset_query = make_query_string(submission_type=quick_nav_submission_type) if quick_nav_submission_type else '' %}
           {% if versions %}
             {% for version in versions %}
               <div class="release_channel">
                 <h4>{{ product.name }} {{ version }}</h4>
                 <ul>
                   <li>
-                    <a href="{{ url('topcrashers:topcrashers') }}?{{ make_query_string(product=product.name, version=version) }}">Top Crashers</a>
+                    <a href="{{ url('topcrashers:topcrashers') }}?{{ make_query_string(product=product.name, version=version) }}{% if dataset_query %}&amp;{{ dataset_query }}{% endif %}">Top Crashers</a>
                   </li>
                   <li>
-                    <a href="{{ url('topcrashers:topcrashers') }}?{{ make_query_string(product=product.name, version=version, process_type='plugin') }}">Top Plugin Crashers</a>
+                    <a href="{{ url('topcrashers:topcrashers') }}?{{ make_query_string(product=product.name, version=version, process_type='plugin') }}{% if dataset_query %}&amp;{{ dataset_query }}{% endif %}">Top Plugin Crashers</a>
                   </li>
                   <li>
-                    <a href="{{ url('topcrashers:topcrashers') }}?{{ make_query_string(product=product.name, version=version, process_type='content') }}">Top Content Crashers</a>
+                    <a href="{{ url('topcrashers:topcrashers') }}?{{ make_query_string(product=product.name, version=version, process_type='content') }}{% if dataset_query %}&amp;{{ dataset_query }}{% endif %}">Top Content Crashers</a>
                   </li>
                   <li>
-                    <a href="{{ url('topcrashers:topcrashers') }}?{{ make_query_string(product=product.name, version=version, process_type='gpu') }}">Top GPU Crashers</a>
+                    <a href="{{ url('topcrashers:topcrashers') }}?{{ make_query_string(product=product.name, version=version, process_type='gpu') }}{% if dataset_query %}&amp;{{ dataset_query }}{% endif %}">Top GPU Crashers</a>
                   </li>
                 </ul>
               </div>

@@ -171,7 +171,8 @@ def reject_unknown_models(view):
 )
 @utils.json_view
 def model_wrapper(request, model_name, model):
-    required_permissions = getattr(model(), "API_REQUIRED_PERMISSIONS", None)
+    instance = model()
+    required_permissions = getattr(instance, "API_REQUIRED_PERMISSIONS", None)
     if required_permissions and (
         not request.user.is_active or not request.user.has_perms(required_permissions)
     ):
@@ -190,8 +191,6 @@ def model_wrapper(request, model_name, model):
             },
             status=403,
         )
-
-    instance = model()
 
     # Any additional headers we intend to set on the response
     headers = {}
@@ -366,7 +365,7 @@ def documentation(request, default_context=None):
             model_inst.API_REQUIRED_PERMISSIONS
         ):
             continue
-        endpoints.append(_describe_model(model_name, model))
+        endpoints.append(_describe_model(model_name, model_inst))
 
     base_url = "%s://%s" % (
         request.is_secure() and "https" or "http",
@@ -386,8 +385,8 @@ def documentation(request, default_context=None):
     return render(request, "api/documentation.html", context)
 
 
-def _describe_model(model_name, model):
-    model_inst = model()
+def _describe_model(model_name, model_inst):
+    model = type(model_inst)
     params = list(model_inst.get_annotated_params())
     params.sort(key=lambda x: (not x["required"], x["name"]))
     methods = []

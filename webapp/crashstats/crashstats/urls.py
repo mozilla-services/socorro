@@ -36,6 +36,7 @@ urlpatterns = [
     path("robots.txt", views.robots_txt, name="robots_txt"),
     path("report/index/<crashid:crash_id>", views.report_index, name="report_index"),
     path("search/quick/", views.quick_search, name="quick_search"),
+    path("preferences/dataset/", views.set_dataset, name="set_dataset"),
     path("buginfo/bug", views.buginfo, name="buginfo"),
     path("login/", views.login, name="login"),
     path("about/throttling/", views.about_throttling, name="about_throttling"),
