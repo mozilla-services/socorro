@@ -176,85 +176,126 @@ properties:
     data_reviews:
       - https://bugzilla.mozilla.org/show_bug.cgi?id=1564483#c4
     description: >
-      The name of the underlying board used by the Android device.
+      The name of the underlying board used by the Android device. Available in
+      crash pings since Fenix 163.
       e.g. "k68v1_64"
     type: string
     permissions: ["public"]
+    bugs:
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088913
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088920
 
   Android_Brand:
     data_reviews:
       - https://bugzilla.mozilla.org/show_bug.cgi?id=1564483#c4
     description: >
-      The consumer-visible brand associated with this Android device.
-      e.g. "vivo"
+      The consumer-visible brand associated with this Android device. Available
+      in crash pings since Fenix 163. e.g. "vivo"
     type: string
     permissions: ["public"]
+    bugs:
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088913
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088920
 
   Android_CPU_ABI:
     data_reviews:
       - https://bugzilla.mozilla.org/show_bug.cgi?id=1564483#c4
     description: >
-      The Android primary CPU ABI being used. e.g. "arm64-v8a"
+      The Android primary CPU ABI being used. Available in crash pings since
+      Fenix 163.
+       e.g. "arm64-v8a"
     type: string
     permissions: ["public"]
+    bugs:
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088913
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088920
 
   Android_CPU_ABI2:
     data_reviews:
       - https://bugzilla.mozilla.org/show_bug.cgi?id=1564483#c4
     description: >
-      The Android secondary CPU ABI being used. e.g. "armeabi-v7a"
+      The Android secondary CPU ABI being used. Available in crash pings since
+      Fenix 163.
+       e.g. "armeabi-v7a"
     type: string
     permissions: ["public"]
+    bugs:
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088913
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088920
 
   Android_Device:
     data_reviews:
       - https://bugzilla.mozilla.org/show_bug.cgi?id=1564483#c4
     description: >
-      Android device name. e.g. "1907"
+      Android device name. Available in crash pings since Fenix 163.
+       e.g. "1907"
     type: string
     permissions: ["public"]
+    bugs:
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088913
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088920
 
   Android_Display:
     data_reviews:
       - https://bugzilla.mozilla.org/show_bug.cgi?id=1564483#c4
     description: >
       End-user visible display name of the build id for the Android build.
-      e.g. "SP1A.210812.003 release-keys"
+      Available in crash pings since Fenix 163.  e.g. "SP1A.210812.003
+      release-keys"
     type: string
     permissions: ["public"]
+    bugs:
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088913
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088920
 
   Android_Fingerprint:
     data_reviews:
       - https://bugzilla.mozilla.org/show_bug.cgi?id=1564483#c4
     description: >
-      A string that uniquely identifies the Android build. e.g.
+      A string that uniquely identifies the Android build. Available in crash
+      pings since Fenix 163. e.g.
       "vivo/1907/1907:12/SP1A.210812.003/compiler03091510:user/release-keys"
     type: string
     permissions: ["public"]
+    bugs:
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088913
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088920
 
   Android_Hardware:
     data_reviews:
       - https://bugzilla.mozilla.org/show_bug.cgi?id=1564483#c4
     description: >
-      The name of the Android hardware from "/proc". e.g. "mt6768"
+      The name of the Android hardware from "/proc". Available in crash pings
+      since Fenix 163. e.g. "mt6768"
     type: string
     permissions: ["public"]
+    bugs:
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088913
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088920
 
   Android_Manufacturer:
     data_reviews:
       - https://bugzilla.mozilla.org/show_bug.cgi?id=1564483#c4
     description: >
-      Android device manufacturer. e.g. "vivo"
+      Android device manufacturer. Available in crash pings since Fenix 163.
+      e.g. "vivo"
     type: string
     permissions: ["public"]
+    bugs:
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088913
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088920
 
   Android_Model:
     data_reviews:
       - https://bugzilla.mozilla.org/show_bug.cgi?id=1564483#c4
     description: >
-      End-user visible Android device model name. e.g. "vivo 1907"
+      End-user visible Android device model name. Available in crash pings
+      since Fenix 163. e.g. "vivo 1907"
     type: string
     permissions: ["public"]
+    bugs:
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088913
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088920
 
   Android_PackageName:
     data_reviews:
@@ -262,9 +303,13 @@ properties:
     description: >
       The package name of an Android application that uniquely identifies the
       application on the device, Google Play Store, and third-party Android
-      stores. e.g. "com.example.referencebrowser"
+      stores. Available in crash pings since Fenix 163. e.g.
+      "com.example.referencebrowser"
     type: string
     permissions: ["public"]
+    bugs:
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088913
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088920
 
   Android_Version:
     data_reviews:
@@ -272,9 +317,12 @@ properties:
     description: >
       The developer preview revision of a prerelease SDK plus The current
       development codename, or the string "REL" if this is a release build.
-      e.g. "31 (REL)"
+      Available in crash pings since Fenix 163. e.g. "31 (REL)"
     type: string
     permissions: ["public"]
+    bugs:
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088913
+      - https://bugzilla.mozilla.org/show_bug.cgi?id=2088920
 
   AppInitDLLs:
     data_reviews:
@@ -299,6 +347,9 @@ properties:
       Unlike other build ids, this is a number like `2015895489` which is not
       in the typical `YYYYMMDDHHMMSS` structure and you can't derive the build
       date from it.
+
+      Available in Java exception crash pings since Fenix 163 (this has always
+      been present in native crash pings).
 
       **Focus notes:**
 
@@ -507,6 +558,9 @@ properties:
       - https://bugzilla.mozilla.org/show_bug.cgi?id=1744902#c3
     description: >
       Product application's distribution ID.
+
+      Not populated in crash pings (see
+      https://bugzilla.mozilla.org/show_bug.cgi?id=2088913#c2).
     type: string
     permissions: ["public"]
 
@@ -623,6 +677,9 @@ properties:
       - unknown
     description: >
       The time when Firefox was installed expressed as seconds since the Epoch
+
+      Available in Java exception crash pings since Fenix 163 (this has always
+      been present in native crash pings).
     type: string
     permissions: ["public"]
 
@@ -966,6 +1023,9 @@ properties:
       - unknown
     description: >
       Application name. For example, `Firefox`.
+
+      Available in Java exception crash pings since Fenix 163 (this has always
+      been present in native crash pings).
     type: string
     permissions: ["public"]
 
@@ -1093,6 +1153,9 @@ properties:
       - unknown
     description: >
       The time when Firefox was launched expressed in seconds since the Epoch.
+
+      Available in Java exception crash pings since Fenix 163 (this has always
+      been present in native crash pings).
     type: string
     permissions: ["public"]
 
@@ -1215,6 +1278,9 @@ properties:
       - unknown
     description: >
       User-agent locale.
+
+      Available in Java exception crash pings since Fenix 163 (this has always
+      been present in native crash pings).
     type: string
     permissions: ["public"]
 
