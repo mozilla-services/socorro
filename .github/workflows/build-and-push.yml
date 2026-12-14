@@ -78,7 +78,7 @@ jobs:
           docker tag local/socorro_app:latest "$TARGET_IMAGE"
       - name: Push the Docker image to GAR
         if: steps.target-image.outputs.TARGET_IMAGE
-        uses: mozilla-it/deploy-actions/docker-push@d8b3b34029e5952a43b3ad6cd6b2036cb30fa003 # v6.7.1
+        uses: mozilla-it/deploy-actions/docker-push@d57875ce343a114e5287b8033a8590e4d473dffe # v6.10.2
         with:
           image_tags: ${{ steps.target-image.outputs.TARGET_IMAGE }}
           workload_identity_pool_project_number: ${{ secrets.WORKLOAD_IDENTITY_POOL_PROJECT_NUMBER }}
