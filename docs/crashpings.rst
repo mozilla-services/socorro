@@ -34,14 +34,11 @@ We have two different methods of collecting crash data.
 
 
 **crash ping**
-    The crash reporter walks the stack and assembles a crash ping which a
-    subset of crash annotation data. It sends this using Telemetry clients to
-    the Telemetry data ingestion pipeline. It is available in the
-    ``telemetry.crash`` BigQuery table.
+    The crash reporter walks the stack and assembles a crash ping with a subset of crash annotation
+    data. It sends this using Glean in the crash reporter client to the Glean data ingestion
+    pipeline. It is available in the various ``<product>.crash`` BigQuery tables.
 
-
-    Crash ping data is on by default and shares opt-out mechanisms with
-    Telemetry data submission.
+    Crash ping data is on by default and shares opt-out mechanisms with telemetry data submission.
 
     Crash ping data does not contain protected data.
 
@@ -50,7 +47,7 @@ We have two different methods of collecting crash data.
     .. Seealso::
 
        Crash ping documentation:
-           https://docs.telemetry.mozilla.org/datasets/pings.html#crash-ping
+           https://source.firefox.dev/docs/toolkit/components/crashes/crash-manager/crash-ping-lifecycle.html
 
 
 .. Seealso::
