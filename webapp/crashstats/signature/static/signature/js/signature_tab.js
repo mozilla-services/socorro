@@ -190,7 +190,9 @@ SignatureReport.Tab.prototype.loadContent = function (contentElement, option) {
     // Make the URL for getting the data.
     var url = this.buildUrl(params, option);
     if (['summary', 'graphs', 'reports', 'aggregations', 'comments'].includes(this.tabName)) {
-      url = withSubmissionType(url).href;
+      // These tabs run SuperSearch queries, so we want to include the filter
+      // for the selected dataset.
+      url = withSubmissionType(url);
     }
 
     // Define the returned data type according to whether we are getting a

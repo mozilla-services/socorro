@@ -38,6 +38,8 @@ $(document).ready(function () {
     const select = this;
     const form = select.form;
     const data = new FormData(form);
+    // Prevent dataset changes until the new selection is saved. This needs to happen
+    // after extracting the form data, since disabled elements are excluded from `FormData`.
     select.disabled = true;
 
     try {
@@ -45,8 +47,11 @@ $(document).ready(function () {
       if (response.status !== 204) {
         throw new Error('Dataset preference was not saved');
       }
-      if (form.hasAttribute('data-apply-to-url')) {
-        const url = new URL(window.location.href);
+      const url = new URL(window.location.href);
+      if (form.hasAttribute('data-apply-to-url') || url.searchParams.has('submission_type')) {
+        // For topcrashers, we add submission_type to the URL, so we need to reload the page if
+        // the dataset is changed. Reloading also makes sense whenever the submission_type
+        // parameter is already present.
         url.searchParams.set('submission_type', select.selectedOptions[0].dataset.submissionType);
         window.location.assign(url.href);
       } else {

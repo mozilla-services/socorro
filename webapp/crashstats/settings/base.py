@@ -338,7 +338,9 @@ SUPERSEARCH_DEFAULT_SUBMISSION_TYPE_FILTER = _config(
     doc=(
         "Default submission_type filter for SuperSearch. We currently want to include "
         "documents without an explicit submission type, and documents explicitly marked as "
-        "reports; in other words, we want to exclude documents explicitly marked as pings."
+        "reports; in other words, we want to exclude documents explicitly marked as pings. "
+        'While "all" is accepted as a value for the `submission_type` argument to HTTP '
+        "requests, it's not supported as a filter here; user `models.FILTER_ANY` instead."
     ),
 )
 

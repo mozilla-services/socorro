@@ -49,7 +49,7 @@ def test_results(model, es_helper, settings):
 
     for default_submission_type in ["!ping", "ping"]:
         settings.SUPERSEARCH_DEFAULT_SUBMISSION_TYPE_FILTER = default_submission_type
-        for submission_type in (FILTER_ANY, ["all"]):
+        for submission_type in (FILTER_ANY, ["all"], "all"):
             result = api.get(
                 submission_type=submission_type,
                 _columns=["uuid"],

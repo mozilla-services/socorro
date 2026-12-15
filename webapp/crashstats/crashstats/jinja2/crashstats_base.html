@@ -117,15 +117,20 @@
                       data-url-version="{{ url('crashstats:product_home', '__PRODUCT__') }}?version=__VERSION__"
                       {% if report == 'products' %}selected{% endif %}
                       >Overview</option>
+              {% set dataset_query = make_query_string(submission_type=quick_nav_submission_type) if quick_nav_submission_type else '' %}
               <option value="topcrasher"
-                      data-url-product="{{ url('topcrashers:topcrashers') }}?product=__PRODUCT__{% if quick_nav_submission_type %}&amp;{{ make_query_string(submission_type=quick_nav_submission_type) }}{% endif %}"
-                      data-url-version="{{ url('topcrashers:topcrashers') }}?product=__PRODUCT__&amp;version=__VERSION__{% if quick_nav_submission_type %}&amp;{{ make_query_string(submission_type=quick_nav_submission_type) }}{% endif %}"
+                      data-url-product="{{ url('topcrashers:topcrashers') }}?product=__PRODUCT__{% if dataset_query %}&amp;{{ dataset_query }}{% endif %}"
+                      data-url-version="{{ url('topcrashers:topcrashers') }}?product=__PRODUCT__&amp;version=__VERSION__{% if dataset_query %}&amp;{{ dataset_query }}{% endif %}"
                       {% if report == 'topcrasher' %}selected{% endif %}
                       >Top Crashers</option>
             </select>
           </li>
           {% if settings.SHOW_DATASET_SELECTOR %}
             <li class="dataset-select">
+              {# Top Crashers reads the dataset from the URL, so changing it must update the query string.
+                 All other views read the dataset from the session. The `data-apply-to-url` communicates
+                 to the code in nav.js whether the URL needs to be updated when the user selects a
+                 different dataset. #}
               <form class="dataset-form" method="post" action="{{ url('crashstats:set_dataset') }}" {% if report == 'topcrasher' %}data-apply-to-url{% endif %}>
                 {% csrf_token %}
                 <label for="dataset_select">Dataset:</label>

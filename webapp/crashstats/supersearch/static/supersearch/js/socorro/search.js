@@ -53,11 +53,11 @@ $(function () {
     // that page parameter in the URL. It is only useful in the UI.
     params.page = page;
 
-    var url = prepareResultsQueryString(params);
-    queryResults(withSubmissionType(resultsURL + url).href);
+    var queryString = prepareResultsQueryString(params);
+    queryResults(withSubmissionType(resultsURL + queryString));
 
     if (!noHistory) {
-      pushHistoryState(params, url);
+      pushHistoryState(params, queryString);
     }
   }
 
@@ -219,7 +219,7 @@ $(function () {
     var queryString = Qs.stringify(params, { indices: false });
     queryString = queryString.replace(/!/g, '%21');
     var url = withSubmissionType(form.data('public-api-url') + '?' + queryString);
-    $('input[name=_public_api_url]', form).val(url.href);
+    $('input[name=_public_api_url]', form).val(url);
   }
 
   /**
@@ -463,7 +463,7 @@ $(function () {
       var params = getParams();
       var url = prepareResultsQueryString(params);
 
-      window.location = withSubmissionType(form.data('custom-url') + url).href;
+      window.location = withSubmissionType(form.data('custom-url') + url);
     });
   }
 

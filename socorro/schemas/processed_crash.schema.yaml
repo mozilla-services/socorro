@@ -3217,6 +3217,11 @@ properties:
       represents a submission as a crash report or a crash ping. The same crash
       event can be submitted as both a report and a ping, in which case the two
       items are linked by a common crash_event_id field.
+
+      The submission_type filter is special: if it's omitted from an API query,
+      it gets automatically set to its default filter value. To completely omit
+      it from the Elasticsearch query, you can explicitly pass the special
+      value "all", which selects both crash reports and crash pings.
     examples:
       - report
       - ping
