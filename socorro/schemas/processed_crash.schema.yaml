@@ -3218,10 +3218,12 @@ properties:
       event can be submitted as both a report and a ping, in which case the two
       items are linked by a common crash_event_id field.
 
-      The submission_type filter is special: if it's omitted from an API query,
-      it gets automatically set to its default filter value. To completely omit
-      it from the Elasticsearch query, you can explicitly pass the special
-      value "all", which selects both crash reports and crash pings.
+      The submission_type argument to the SuperSearch API endpoint is special:
+      if it's omitted, it gets automatically set to its default filter value.
+      If you don't want any filter value for the submission_type, you can use
+      the special value "all". This instructs SuperSearch to completely omit
+      the submission_type filter from the ElasticSearch query, resulting in
+      both crash reports and crash pings being returned.
     examples:
       - report
       - ping
