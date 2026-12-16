@@ -120,6 +120,7 @@ def topcrashers(request, days=None, possible_days=None, default_context=None):
 
     product_name = form.cleaned_data["product"]
     versions = form.cleaned_data["version"]
+    submission_type = form.cleaned_data["submission_type"]
     crash_type = form.cleaned_data["process_type"]
     os_name = form.cleaned_data["platform"]
     result_count = form.cleaned_data["_facets_size"]
@@ -200,6 +201,7 @@ def topcrashers(request, days=None, possible_days=None, default_context=None):
     context["query"] = {
         "product": product.name,
         "versions": versions,
+        "submission_type": submission_type,
         "crash_type": crash_type,
         "os_name": os_name,
         "result_count": str(result_count),
@@ -213,7 +215,7 @@ def topcrashers(request, days=None, possible_days=None, default_context=None):
     total_number_of_crashes, topcrashers_stats = get_topcrashers_stats(
         product=product.name,
         version=versions,
-        submission_type=form.cleaned_data["submission_type"],
+        submission_type=submission_type,
         platform=os_name,
         process_type=crash_type,
         report_type=report_type,

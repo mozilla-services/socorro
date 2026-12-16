@@ -169,6 +169,7 @@
                                     product=product.name,
                                     signature=topcrashers_stats_item.signature_term,
                                     version=version,
+                                    submission_type=query.submission_type,
                                     date=['<' + query.end_date.isoformat(), '>=' + query.start_date.isoformat()],
                        ) }}"
                        title="{{ topcrashers_stats_item.signature_term }}"

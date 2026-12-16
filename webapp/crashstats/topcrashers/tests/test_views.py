@@ -3,6 +3,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import datetime
+from urllib.parse import parse_qs, urlsplit
 
 import freezegun
 import pyquery
@@ -474,20 +475,24 @@ class TestTopCrasherViews:
         assert response.status_code == 200
 
     @pytest.mark.parametrize(
-        "submission_type, expected_signatures",
+        "submission_types, expected_signatures",
         [
             # When submission_type is not provided, the default is determined by
             # settings.SUPERSEARCH_DEFAULT_SUBMISSION_TYPE_FILTER.
-            (None, {"MissingSubmissionType", "ReportSubmissionType"}),
-            ("ping", {"PingSubmissionType"}),
-            ("report", {"ReportSubmissionType"}),
+            ([], {"MissingSubmissionType", "ReportSubmissionType"}),
+            (["ping"], {"PingSubmissionType"}),
+            (["report"], {"ReportSubmissionType"}),
             (["report", "ping"], {"ReportSubmissionType", "PingSubmissionType"}),
+            (
+                ["all"],
+                {"MissingSubmissionType", "ReportSubmissionType", "PingSubmissionType"},
+            ),
         ],
     )
     def test_topcrashers_submission_type(
-        self, client, db, es_helper, submission_type, expected_signatures
+        self, client, db, es_helper, submission_types, expected_signatures
     ):
-        """Test the submission_type query parameter for the topcrashers view."""
+        """Test submission_type filtering and propagation to signature links."""
         now = utc_now() - datetime.timedelta(days=1)
         for crash_submission_type, signature in [
             (None, "MissingSubmissionType"),
@@ -514,12 +519,18 @@ class TestTopCrasherViews:
         es_helper.refresh()
 
         params = {"product": "Firefox", "version": "1.0"}
-        if submission_type is not None:
-            params["submission_type"] = submission_type
+        if submission_types:
+            params["submission_type"] = submission_types
         response = client.get(reverse("topcrashers:topcrashers"), params)
         assert response.status_code == 200
         doc = pyquery.PyQuery(response.content)
-        assert {item.text.strip() for item in doc("a.signature")} == expected_signatures
+        signature_links = doc("a.signature")
+        assert {link.text.strip() for link in signature_links} == expected_signatures
+        for link in signature_links:
+            url = urlsplit(link.get("href"))
+            assert url.path == reverse("signature:signature_report")
+            query = parse_qs(url.query, keep_blank_values=True)
+            assert query.get("submission_type", []) == submission_types
         assert f"of all {len(expected_signatures)} crashes" in smart_str(
             response.content
         )

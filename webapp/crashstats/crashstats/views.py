@@ -16,12 +16,16 @@ from django.http import FileResponse, HttpResponse
 from django.shortcuts import redirect, render
 from django.template import loader
 from django.urls import reverse
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 
 from csp.decorators import csp_update
 
 from crashstats import libproduct
 from crashstats.crashstats import forms, models, utils
+from crashstats.crashstats.context_processors import (
+    DATASET_FILTERS,
+    DATASET_SESSION_KEY,
+)
 from crashstats.crashstats.decorators import track_view, pass_default_context
 from crashstats.supersearch.models import SuperSearchFields
 from socorro.external.crashstorage_base import CrashIDNotFound
@@ -73,6 +77,16 @@ def favicon_ico(request):
     index_path = Path(settings.ROOT) / "crashstats/crashstats/static/img/favicon.ico"
     fp = index_path.open("rb")
     return FileResponse(fp)
+
+
+@require_POST
+def set_dataset(request):
+    dataset = request.POST.get("dataset")
+    if dataset not in DATASET_FILTERS:
+        return http.HttpResponseBadRequest("Invalid dataset")
+
+    request.session[DATASET_SESSION_KEY] = dataset
+    return http.HttpResponse(status=204)
 
 
 def build_id_to_date(build_id):

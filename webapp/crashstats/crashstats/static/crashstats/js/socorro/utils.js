@@ -248,3 +248,18 @@ export var socorro = {
     return inputElem.type !== 'text' ? true : false;
   },
 };
+
+/**
+ * Add the page's default submission type to the URL if it has no non-empty submission_type value.
+ *
+ * @param {string} url - An absolute URL or a URL relative to the current page.
+ * @returns {string} The resulting absolute URL.
+ */
+export function withSubmissionType(url) {
+  const requestUrl = new URL(url, window.location.href);
+  const submissionType = document.body.dataset.submissionType;
+  if (submissionType && !requestUrl.searchParams.getAll('submission_type').some(Boolean)) {
+    requestUrl.searchParams.set('submission_type', submissionType);
+  }
+  return requestUrl.href;
+}

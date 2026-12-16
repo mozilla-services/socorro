@@ -167,6 +167,7 @@ _CONTEXT_PROCESSORS = [
     "django.contrib.messages.context_processors.messages",
     "django.template.context_processors.request",
     "crashstats.crashstats.context_processors.settings",
+    "crashstats.crashstats.context_processors.quick_nav_dataset",
     "crashstats.status.context_processors.status_message",
 ]
 
@@ -337,8 +338,18 @@ SUPERSEARCH_DEFAULT_SUBMISSION_TYPE_FILTER = _config(
     doc=(
         "Default submission_type filter for SuperSearch. We currently want to include "
         "documents without an explicit submission type, and documents explicitly marked as "
-        "reports; in other words, we want to exclude documents explicitly marked as pings."
+        "reports; in other words, we want to exclude documents explicitly marked as pings. "
+        'While "all" is accepted as a value for the `submission_type` argument to HTTP '
+        "API requests, it's not supported as a filter here; if you actually don't want a "
+        "default submission_type filter, use the empty string."
     ),
+)
+
+SHOW_DATASET_SELECTOR = _config(
+    "SHOW_DATASET_SELECTOR",
+    default="false",
+    parser=parse_bool,
+    doc="Show the dataset selector in the Quick Navigation bar.",
 )
 
 # the number of result filter on tcbs

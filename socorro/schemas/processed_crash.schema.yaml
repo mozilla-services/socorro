@@ -3287,6 +3287,13 @@ properties:
       represents a submission as a crash report or a crash ping. The same crash
       event can be submitted as both a report and a ping, in which case the two
       items are linked by a common crash_event_id field.
+
+      The submission_type argument to the SuperSearch API endpoint is special:
+      if it's omitted, it gets automatically set to its default filter value.
+      If you don't want any filter value for the submission_type, you can use
+      the special value "all". This instructs SuperSearch to completely omit
+      the submission_type filter from the ElasticSearch query, resulting in
+      both crash reports and crash pings being returned.
     examples:
       - report
       - ping

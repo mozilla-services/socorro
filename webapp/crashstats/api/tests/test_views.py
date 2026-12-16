@@ -16,6 +16,7 @@ from crashstats.api.views import (
     api_models_and_names,
     is_valid_model_class,
 )
+from crashstats.crashstats.context_processors import DATASET_SESSION_KEY
 from crashstats.crashstats.models import (
     BugAssociation,
     MissingProcessedCrash,
@@ -520,6 +521,30 @@ class TestSuperSearch(BaseTestViews):
         assert params_before_query["_facets"] == ["product"]
         assert params_before_query["_sort"] == ["signature"]
         assert params_before_query["_columns"] == ["signature"]
+
+    @mock.patch("crashstats.supersearch.models.SuperSearch.get_implementation")
+    def test_submission_type_is_independent_of_session(self, mock_implementation):
+        get = mock_implementation.return_value.get
+        get.return_value = {"hits": [], "facets": {}, "total": 0}
+        session = self.client.session
+        session[DATASET_SESSION_KEY] = "pings"
+        session.save()
+        url = reverse("api:model_wrapper", args=("SuperSearch",))
+
+        with self.settings(SUPERSEARCH_DEFAULT_SUBMISSION_TYPE_FILTER="!ping"):
+            for params, expected in (
+                ({}, ["!ping"]),
+                ({"submission_type": "report"}, ["report"]),
+                ({"submission_type": "all"}, None),
+            ):
+                with self.subTest(params=params):
+                    response = self.client.get(url, params)
+                    assert response.status_code == 200
+                    assert get.call_args.kwargs.get("submission_type") == expected
+                    cache_control = response["Cache-Control"]
+                    assert "private" in cache_control
+                    assert f"max-age={SuperSearch.cache_seconds}" in cache_control
+                    assert "no-store" not in cache_control
 
     def _assert_supersearch_field_permissions(
         self, mock_implementation, *, authorized, auth_token=None

@@ -7,7 +7,9 @@ from io import StringIO
 import json
 import re
 from unittest import mock
+from urllib.parse import parse_qs, urlsplit
 
+import pytest
 import requests_mock
 import pyquery
 from markus.testing import MetricsMock
@@ -1430,6 +1432,74 @@ class TestProductHomeViews(BaseTestViews):
 
 
 class TestHomeView:
+    @pytest.mark.parametrize("signed_in", [False, True])
+    def test_dataset_preference(self, client, db, settings, user_helper, signed_in):
+        settings.SHOW_DATASET_SELECTOR = False
+        settings.SUPERSEARCH_DEFAULT_SUBMISSION_TYPE_FILTER = "!ping"
+        if signed_in:
+            client.force_login(user_helper.create_user())
+
+        url = reverse("crashstats:set_dataset")
+        assert client.post(url, {"dataset": "pings"}).status_code == 204
+        assert client.post(url, {"dataset": "invalid"}).status_code == 400
+
+        home_url = reverse("crashstats:home")
+        response = client.get(home_url)
+        assert response.status_code == 200
+        doc = pyquery.PyQuery(response.content)
+        assert not doc("#dataset_select")
+        assert doc("body").attr("data-submission-type") == ""
+
+        settings.SHOW_DATASET_SELECTOR = True
+        response = client.get(home_url)
+        assert response.status_code == 200
+        doc = pyquery.PyQuery(response.content)
+        assert doc("#dataset_select option[selected]").attr("value") == "pings"
+        assert doc("body").attr("data-submission-type") == "ping"
+
+    @pytest.mark.parametrize(
+        "default_submission_type, expected_dataset",
+        [("!ping", "reports"), ("ping", "pings")],
+    )
+    def test_dataset_preference_without_saved_dataset(
+        self, client, db, settings, default_submission_type, expected_dataset
+    ):
+        settings.SHOW_DATASET_SELECTOR = True
+        settings.SUPERSEARCH_DEFAULT_SUBMISSION_TYPE_FILTER = default_submission_type
+
+        response = client.get(reverse("crashstats:home"))
+        assert response.status_code == 200
+        doc = pyquery.PyQuery(response.content)
+        assert doc("#dataset_select option[selected]").attr("value") == expected_dataset
+        assert doc("body").attr("data-submission-type") == ""
+
+    @pytest.mark.parametrize("show_dataset_selector", [False, True])
+    @pytest.mark.parametrize(
+        "dataset, submission_type",
+        [(None, None), ("reports", "!ping"), ("pings", "ping"), ("all", "all")],
+    )
+    def test_topcrashers_quick_nav_submission_type(
+        self, client, db, settings, show_dataset_selector, dataset, submission_type
+    ):
+        settings.SHOW_DATASET_SELECTOR = show_dataset_selector
+        settings.SUPERSEARCH_DEFAULT_SUBMISSION_TYPE_FILTER = "!ping"
+        if dataset is not None:
+            url = reverse("crashstats:set_dataset")
+            assert client.post(url, {"dataset": dataset}).status_code == 204
+
+        response = client.get(reverse("crashstats:home"))
+        assert response.status_code == 200
+        doc = pyquery.PyQuery(response.content)
+        option = doc('#report_select option[value="topcrasher"]')
+        expected = (
+            [submission_type] if show_dataset_selector and submission_type else None
+        )
+        for attr in ("data-url-product", "data-url-version"):
+            url = option.attr(attr)
+            assert url
+            query = parse_qs(urlsplit(url).query, keep_blank_values=True)
+            assert query.get("submission_type") == expected, attr
+
     def test_home_metrics(self, db, client):
         url = reverse("crashstats:home")
         with MetricsMock() as metrics_mock:

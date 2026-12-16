@@ -17,7 +17,7 @@ import 'tablesorter/dist/js/jquery.tablesorter.js';
 
 import '../lib/dynamic_form.js';
 
-import { socorro } from '../../../../../crashstats/static/crashstats/js/socorro/utils.js';
+import { socorro, withSubmissionType } from '../../../../../crashstats/static/crashstats/js/socorro/utils.js';
 import { BugLinks } from '../../../../../crashstats/static/crashstats/js/socorro/bugzilla.js';
 
 import './date_filters.js';
@@ -53,11 +53,11 @@ $(function () {
     // that page parameter in the URL. It is only useful in the UI.
     params.page = page;
 
-    var url = prepareResultsQueryString(params);
-    queryResults(resultsURL + url);
+    var queryString = prepareResultsQueryString(params);
+    queryResults(withSubmissionType(resultsURL + queryString));
 
     if (!noHistory) {
-      pushHistoryState(params, url);
+      pushHistoryState(params, queryString);
     }
   }
 
@@ -218,8 +218,8 @@ $(function () {
     // Update the public API URL.
     var queryString = Qs.stringify(params, { indices: false });
     queryString = queryString.replace(/!/g, '%21');
-    var BASE_URL = location.protocol + '//' + location.host;
-    $('input[name=_public_api_url]', form).val(BASE_URL + form.data('public-api-url') + '?' + queryString);
+    var url = withSubmissionType(form.data('public-api-url') + '?' + queryString);
+    $('input[name=_public_api_url]', form).val(url);
   }
 
   /**
@@ -463,7 +463,7 @@ $(function () {
       var params = getParams();
       var url = prepareResultsQueryString(params);
 
-      window.location = form.data('custom-url') + url;
+      window.location = withSubmissionType(form.data('custom-url') + url);
     });
   }
 
