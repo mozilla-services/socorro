@@ -359,6 +359,7 @@ class MinidumpStackwalkRule(Rule):
             + "{symbols_urls} "
             + "--json "
             + "--verbose=error "
+            + "--no-symbolication "
             + "{dump_file_path}"
         ),
         kill_timeout=600,
@@ -643,11 +644,12 @@ class SymbolicateRule(Rule):
         command_path="/stackwalk-rust/symbolicate-stacks",
         command_line=(
             "{command_path}",
-            "--input-file={raw_crash_path}",
+            "--input-file={input_path}",
             "--output-file={output_path}",
             "symbol_servers.breakpad = {symbols_urls}",
             "symbol_servers.windows = {symbols_urls}",
             "cache.directory = {symbol_cache_path}",
+            'symbolicate.frame_limit = "none"',
         ),
         kill_timeout=600,
         symbol_cache_path="/tmp/symbols/symbolicate-stacks",
@@ -695,10 +697,11 @@ class SymbolicateRule(Rule):
     def build_directories(self):
         os.makedirs(self.symbol_cache_path, exist_ok=True)
 
-    def expand_commandline(self, raw_crash_path, output_path):
+    def expand_commandline(self, input_path, output_path):
         """Expands the command line parameters and returns the final command line
 
-        :param raw_crash_path: the absolute path to the crash annotations file
+        :param input_path: the absolute path to the crash annotations file or the
+        JSON output from minidump-stackwalk
         :param output_path: the absolute path to where the output will go
 
         :returns: command line as a list of arguments
@@ -716,7 +719,7 @@ class SymbolicateRule(Rule):
             "symbol_cache_path": json.dumps(self.symbol_cache_path),
             "symbols_urls": symbols_urls,
             # These are calculated
-            "raw_crash_path": raw_crash_path,
+            "input_path": input_path,
             "output_path": output_path,
         }
         return [arg.format(**params) for arg in self.command_line]
@@ -874,13 +877,13 @@ class SymbolicateRule(Rule):
 
         # Save crash annotations (which include StackTraces) to disk for
         # symbolicate-stacks to read
-        raw_crash_path = os.path.join(tmpdir, f"{crash_id}.json")
-        with open(raw_crash_path, "w") as fp:
+        input_path = os.path.join(tmpdir, f"{crash_id}.json")
+        with open(input_path, "w") as fp:
             json.dump(raw_crash, fp)
 
         output_path = os.path.join(tmpdir, f"{crash_id}.symbolicate.json")
         command_line = self.expand_commandline(
-            raw_crash_path=raw_crash_path,
+            input_path=input_path,
             output_path=output_path,
         )
 

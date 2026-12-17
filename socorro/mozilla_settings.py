@@ -272,6 +272,7 @@ STACKWALKER = {
         + "{symbols_urls} "
         + "--json "
         + "--verbose=error "
+        + "--no-symbolication "
         + "{dump_file_path}"
     ),
     "dump_field": "upload_file_minidump",
@@ -310,11 +311,15 @@ SYMBOLICATOR = {
     # valid TOML strings/arrays).
     "command_line": (
         "{command_path}",
-        "--input-file={raw_crash_path}",
+        "--input-file={input_path}",
         "--output-file={output_path}",
         "symbol_servers.breakpad = {symbols_urls}",
         "symbol_servers.windows = {symbols_urls}",
         "cache.directory = {symbol_cache_path}",
+        # Keep every frame; by default, symbolicate-stacks replaces the middle of
+        # long stacks with an "omitted" placeholder frame. See
+        # https://github.com/mozilla/symbolicate-stacks/blob/59bf549b929ed4a455341cdbfd1eccd8e911cad0/lib/src/symbolicator/mod.rs#L409-L424
+        'symbolicate.frame_limit = "none"',
     ),
     "kill_timeout": _config(
         "SYMBOLICATOR_KILL_TIMEOUT",

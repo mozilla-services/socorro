@@ -10,6 +10,7 @@ import pytest
 import tomllib
 from markus.testing import AnyTagValue, MetricsMock
 
+from socorro import settings
 from socorro.lib.libsocorrodataschema import get_schema, validate_instance
 from socorro.processor.pipeline import Status
 from socorro.processor.rules.breakpad import (
@@ -906,6 +907,15 @@ MINIMAL_STACKWALKER_OUTPUT_STR = json.dumps(MINIMAL_STACKWALKER_OUTPUT)
 
 
 class TestMinidumpStackwalkRule:
+    def test_default_command_line_match_settings(self, tmp_path):
+        # Only tests use the rule's default command line, but we want to be sure we're using
+        # the same command as in prod from settings.
+        rule = MinidumpStackwalkRule(
+            symbol_tmp_path=str(tmp_path / "tmp"),
+            symbol_cache_path=str(tmp_path / "cache"),
+        )
+        assert rule.command_line == settings.STACKWALKER["command_line"]
+
     def test_everything_we_hoped_for(self, tmp_path):
         rule = MinidumpStackwalkRule(
             symbol_tmp_path=str(tmp_path / "tmp"),
@@ -1187,6 +1197,14 @@ MINIMAL_SYMBOLICATE_OUTPUT_STR = json.dumps(MINIMAL_SYMBOLICATE_OUTPUT)
 
 
 class TestSymbolicateRule:
+    def test_default_command_line_match_settings(self, tmp_path):
+        # Only tests use the rule's default command line, but we want to be sure we're using
+        # the same command as in prod from settings.
+        symbolicate_rule = SymbolicateRule(
+            symbol_cache_path=str(tmp_path / "symbolicate-cache")
+        )
+        assert symbolicate_rule.command_line == settings.SYMBOLICATOR["command_line"]
+
     @pytest.mark.parametrize(
         "processed_crash, expected",
         [
@@ -1364,7 +1382,7 @@ class TestSymbolicateRule:
         )
 
         command_line = rule.expand_commandline(
-            raw_crash_path="/tmp/crash-id.json",
+            input_path="/tmp/crash-id.json",
             output_path="/tmp/crash-id.symbolicate.json",
         )
 
@@ -1378,6 +1396,7 @@ class TestSymbolicateRule:
             f"symbol_servers.breakpad = {symbols_urls}",
             f"symbol_servers.windows = {symbols_urls}",
             f'cache.directory = "{symbol_cache_path}"',
+            'symbolicate.frame_limit = "none"',
         ]
 
     def test_expand_commandline_no_symbols_urls(self, tmp_path):
@@ -1386,7 +1405,7 @@ class TestSymbolicateRule:
         )
 
         command_line = rule.expand_commandline(
-            raw_crash_path="/tmp/crash-id.json",
+            input_path="/tmp/crash-id.json",
             output_path="/tmp/crash-id.symbolicate.json",
         )
 
@@ -1403,7 +1422,7 @@ class TestSymbolicateRule:
         )
 
         command_line = rule.expand_commandline(
-            raw_crash_path="/tmp/crash-id.json",
+            input_path="/tmp/crash-id.json",
             output_path="/tmp/crash-id.symbolicate.json",
         )
 
@@ -1416,6 +1435,7 @@ class TestSymbolicateRule:
             {"symbol_servers": {"breakpad": symbols_urls}},
             {"symbol_servers": {"windows": symbols_urls}},
             {"cache": {"directory": symbol_cache_path}},
+            {"symbolicate": {"frame_limit": "none"}},
         ]
 
     def test_run_symbolicate_everything_we_hoped_for(self, tmp_path):
@@ -1744,6 +1764,7 @@ class TestSymbolicateRule:
                 "symbol_servers.breakpad = []",
                 "symbol_servers.windows = []",
                 f'cache.directory = "{symbol_cache_path}"',
+                'symbolicate.frame_limit = "none"',
             ],
             timeout=rule.kill_timeout,
             capture_output=True,
