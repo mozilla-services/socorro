@@ -1,5 +1,0 @@
-**/*.min.js
-**/*-min.js
-static/*
-node_modules/*
-**/jquery.cookies.2.2.0.js
