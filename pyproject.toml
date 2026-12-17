@@ -57,7 +57,7 @@ dependencies = [
     "requests-mock",
     "ruff",
     "semver",
-    "sentry-sdk",
+    "sentry-sdk<3",
     "sphinx",
     "sphinx-rtd-theme",
     "statsd",
