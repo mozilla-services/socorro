@@ -844,21 +844,17 @@ class SymbolicateRule(Rule):
 
         return json_dump
 
-    def predicate(self, raw_crash, dumps, processed_crash, tmpdir, status):
-        # Only crash pings for now; crash reports will be handled by
-        # MinidumpStackwalkRule until CRINGE-456
-        return processed_crash.get("submission_type") == "ping"
+    def symbolicate_minidump_stackwalk_output(
+        self, raw_crash, processed_crash, tmpdir, status
+    ):
+        # TODO: add in next commit
+        return
 
-    def action(self, raw_crash, dumps, processed_crash, tmpdir, status):
+    def symbolicate_stack_traces(self, raw_crash, processed_crash, tmpdir, status):
         stack_traces = raw_crash.get("StackTraces")
+
         if not stack_traces:
-            # Java crashes don't have StackTraces, so only add a note for native
-            # crashes
-            is_java_crash = raw_crash.get("JavaException") or raw_crash.get(
-                "JavaStackTrace"
-            )
-            if not is_java_crash:
-                status.add_note("SymbolicateRule: StackTraces is missing")
+            status.add_note("SymbolicateRule: StackTraces is missing")
             return
 
         # symbolicate-stacks treats malformed StackTraces as empty and exits 0, so
@@ -874,6 +870,11 @@ class SymbolicateRule(Rule):
             return
 
         crash_id = raw_crash["uuid"]
+
+        if processed_crash.get("submission_type") != "ping":
+            status.add_note(
+                "SymbolicateRule: no json_dump.threads in crash report; falling back to StackTraces"
+            )
 
         # Save crash annotations (which include StackTraces) to disk for
         # symbolicate-stacks to read
@@ -895,17 +896,13 @@ class SymbolicateRule(Rule):
             status=status,
         )
 
-        # The raw output is in the signature generation schema (see
-        # https://github.com/mozilla/symbolicate-stacks/blob/029fef6b64c50912e7d98ae90b1c63f00234b808/README.md#output),
-        # so convert it to json_dump rather than storing it as is. Like
-        # MinidumpStackwalkRule, this sets json_dump even if symbolicate-stacks failed
-        # (in which case it's {}).
+        # symbolicate-stacks' ``output`` is a different format from
+        # minidump-stackwalk's, so convert it to the ``json_dump`` structure and
+        # merge it into any existing ``json_dump`` rather than storing it as is.
+        # Crash pings won't have a ``json_dump``, but crash reports will if
+        # minidump-stackwalk ran. If symbolicate-stacks failed, the ``output`` is {}, so
+        # ``json_dump`` is left as is or {}.
         output = symbolicate_data.pop("output")
-
-        # Merge into any existing ``json_dump`` rather than replacing it.
-        # Crash pings won't have a ``json_dump`` yet, but crash reports will
-        # from the ``MinidumpStackwalkRule`` after Bug 2083855 (merge strategy
-        # to be refined in that ticket).
         json_dump = processed_crash.setdefault("json_dump", {})
         for key, value in self.convert_to_json_dump(output).items():
             if isinstance(value, dict) and isinstance(json_dump.get(key), dict):
@@ -914,6 +911,24 @@ class SymbolicateRule(Rule):
                 json_dump[key] = value
 
         processed_crash.update(symbolicate_data)
+
+    def predicate(self, raw_crash, dumps, processed_crash, tmpdir, status):
+        # There's nothing to symbolicate for Java crashes, which have no minidump
+        # or StackTraces crash annotation.
+        is_java_crash = raw_crash.get("JavaStackTrace") or raw_crash.get(
+            "JavaException"
+        )
+        return not is_java_crash
+
+    def action(self, raw_crash, dumps, processed_crash, tmpdir, status):
+        # For crash reports, symbolicate the stacks from the minidump when available, else
+        # StackTraces. For crash pings, symbolicate from StackTraces.
+        if glom(processed_crash, "json_dump.threads", default=None):
+            self.symbolicate_minidump_stackwalk_output(
+                raw_crash, processed_crash, tmpdir, status
+            )
+        else:
+            self.symbolicate_stack_traces(raw_crash, processed_crash, tmpdir, status)
 
 
 class ThreadCountRule(Rule):

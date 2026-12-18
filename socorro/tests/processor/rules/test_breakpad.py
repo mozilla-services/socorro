@@ -1206,16 +1206,47 @@ class TestSymbolicateRule:
         assert symbolicate_rule.command_line == settings.SYMBOLICATOR["command_line"]
 
     @pytest.mark.parametrize(
-        "processed_crash, expected",
+        "raw_crash, processed_crash, expected",
         [
-            pytest.param({"submission_type": "report"}, False, id="crash_report"),
-            pytest.param({}, False, id="no_submission_type_i.e._legacy_crash_report"),
-            pytest.param({"submission_type": "ping"}, True, id="crash_ping"),
+            # The rule runs independent of ``submission_type``.
+            pytest.param(
+                {"uuid": example_uuid, "StackTraces": STACK_TRACES},
+                {"submission_type": "report"},
+                True,
+                id="crash_report",
+            ),
+            pytest.param(
+                {"uuid": example_uuid, "StackTraces": STACK_TRACES},
+                {},
+                True,
+                id="no_submission_type_i.e._legacy_crash_report",
+            ),
+            pytest.param(
+                {"uuid": example_uuid, "StackTraces": STACK_TRACES},
+                {"submission_type": "ping"},
+                True,
+                id="crash_ping",
+            ),
+            # The rule is skipped for Java crashes
+            pytest.param(
+                {
+                    "uuid": example_uuid,
+                    "JavaStackTrace": "java.lang.RuntimeException: uh oh",
+                },
+                {},
+                False,
+                id="java_crash_with_java_stack_trace",
+            ),
+            pytest.param(
+                {"uuid": example_uuid, "JavaException": '{"exception": {"values": []}'},
+                {},
+                False,
+                id="java_crash_with_java_exception",
+            ),
         ],
     )
-    def test_predicate(self, tmp_path, processed_crash, expected):
+    def test_predicate(self, tmp_path, raw_crash, processed_crash, expected):
         rule = SymbolicateRule(symbol_cache_path=str(tmp_path / "cache"))
-        raw_crash = {"uuid": example_uuid, "StackTraces": STACK_TRACES}
         status = Status()
 
         ret = rule.predicate(raw_crash, {}, processed_crash, str(tmp_path), status)
