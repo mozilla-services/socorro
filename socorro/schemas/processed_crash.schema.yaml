@@ -513,7 +513,7 @@ definitions:
           Non-fatal errors encountered by minidump-writer during
           generation. Extracted from minidump. Useful for debugging Crash
           Reporters.
-        type: ["array", "null"]
+        type: ["array", "object", "null"]
         items:
           description: >
             A serialized Rust structure or string representing a particular
@@ -3246,6 +3246,12 @@ properties:
       Extracted from minidump. Useful for debugging Crash Reporters.
     type: ["string", "null"]
     permissions: ["protected"]
+  soft_errors_sanitized:
+    description: >
+      JSON-encoded soft errors encountered by minidump-writer during generation,
+      with the potentially sensitive data redacted out. See `soft_errors`.
+    type: string
+    permissions: ["public"]
   stackwalk_version:
     description: >
       Version of the stackwalker that walked the stack for the

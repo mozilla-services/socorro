@@ -11,7 +11,7 @@ from unittest import mock
 import pytest
 import requests_mock
 
-from socorro.lib.libsocorrodataschema import get_schema
+from socorro.lib.libsocorrodataschema import get_schema, validate_instance
 from socorro.processor.pipeline import Status
 from socorro.processor.rules.android import AndroidCPUInfoRule, AndroidOSInfoRule
 from socorro.processor.rules.general import CPUInfoRule, OSInfoRule
@@ -2723,6 +2723,55 @@ class TestSoftErrorsRule:
         rule.act(raw_crash, dumps, processed, str(tmp_path), status)
 
         assert processed == expected
+
+    @pytest.mark.parametrize(
+        "soft_errors, expected",
+        [
+            (
+                {
+                    "$version": 1,
+                    "errors": [
+                        {"DetachSkippedThread": 42},
+                        {"NotFound": {"$unsanitized": "/home/user/secret"}},
+                        {"Io": {"error": {"os_error": 13}, "path": None}},
+                        {
+                            "Nested": [
+                                [{"$unsanitized": {"a": "secret"}, "b": "secret"}]
+                            ]
+                        },
+                    ],
+                },
+                {
+                    "$version": 1,
+                    "errors": [
+                        {"DetachSkippedThread": 42},
+                        {"NotFound": "[redacted]"},
+                        {"Io": {"error": {"os_error": 13}, "path": None}},
+                        {"Nested": [["[redacted]"]]},
+                    ],
+                },
+            ),
+            # PII is unlabeled or might be labeled differently, so don't sanitize
+            (None, None),
+            ([{"ReadThreadNameFailed": "/home/user/secret"}], None),
+            ({"errors": ["/home/user/secret"]}, None),
+            ({"$version": 2, "errors": ["/home/user/secret"]}, None),
+        ],
+    )
+    def test_soft_errors_sanitized(self, tmp_path, soft_errors, expected):
+        processed = {"json_dump": {"soft_errors": soft_errors}}
+
+        rule = SoftErrorsRule()
+        rule.act({}, {}, processed, str(tmp_path), Status())
+
+        if expected is None:
+            assert "soft_errors_sanitized" not in processed
+        else:
+            assert json.loads(processed["soft_errors_sanitized"]) == expected
+            assert "secret" in processed["soft_errors"]
+        validate_instance(
+            processed["json_dump"], PROCESSED_CRASH_SCHEMA["properties"]["json_dump"]
+        )
 
 
 class TestShutDownHangCrashingThreadRule:

@@ -686,6 +686,11 @@
                     <th scope="row">Soft Errors</th>
                     <td>{{ report.soft_errors }} - {{ protected_warning() }}</td>
                   </tr>
+                {% elif report.soft_errors_sanitized %}
+                  <tr title="{{ fields_desc['processed_crash.soft_errors_sanitized'] }}">
+                    <th scope="row">Soft Errors (Sanitized)</th>
+                    <td>{{ report.soft_errors_sanitized }}</td>
+                  </tr>
                 {% endif %}
 
                 {# Notes #}

@@ -565,6 +565,7 @@ PUBLIC_PROCESSED_CRASH_FIELDS = {
     "shutdown_progress",
     "shutdown_reason",
     "signature",
+    "soft_errors_sanitized",
     "stackwalk_version",
     "started_datetime",
     "startup_crash",
