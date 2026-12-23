@@ -1306,8 +1306,22 @@ class ReportTypeRule(Rule):
         processed_crash["report_type"] = report_type
 
 
+def redact_unsanitized(value):
+    """Recursively redacts everything labeled as possibly containing PII"""
+    if isinstance(value, dict):
+        if "$unsanitized" in value:
+            return "[redacted]"
+        return {key: redact_unsanitized(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [redact_unsanitized(item) for item in value]
+    return value
+
+
 class SoftErrorsRule(Rule):
-    """Copies soft_errors from minidump-stackwalk output to processed crash"""
+    """Copies and processes soft_errors from minidump-stackwalk output to processed crash"""
+
+    # Value of "$version" for soft errors that we know how to sanitize
+    SANITIZABLE_VERSION = 1
 
     def predicate(self, raw_crash, dumps, processed_crash, tmpdir, status):
         # If the value is omitted from the mdsw output entirely, don't add it to
@@ -1319,11 +1333,13 @@ class SoftErrorsRule(Rule):
         )
 
     def action(self, raw_crash, dumps, processed_crash, tmpdir, status):
-        soft_errors_json = glom(processed_crash, "json_dump.soft_errors")
-        soft_errors_str = json.dumps(soft_errors_json)
+        soft_errors = glom(processed_crash, "json_dump.soft_errors")
         # Limit the size to 4KB to avoid any potential performance impacts.
-        soft_errors_limited = soft_errors_str[:4096]
-        processed_crash["soft_errors"] = soft_errors_limited
+        processed_crash["soft_errors"] = json.dumps(soft_errors)[:4096]
+
+        if isinstance(soft_errors, dict) and soft_errors.get("$version") == self.SANITIZABLE_VERSION:
+            sanitized = redact_unsanitized(soft_errors)
+            processed_crash["soft_errors_sanitized"] = json.dumps(sanitized)[:4096]
 
 
 class ShutDownHangCrashingThreadRule(Rule):

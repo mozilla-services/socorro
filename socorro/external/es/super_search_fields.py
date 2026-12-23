@@ -1381,6 +1381,7 @@ FIELDS = {
         "query_type": "string",
         "storage_mapping": {"type": "keyword"},
     },
+    "soft_errors_sanitized": keyword_field(name="soft_errors_sanitized"),
     "stackwalk_version": keyword_field(
         name="stackwalk_version",
         namespace="processed_crash",

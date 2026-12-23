@@ -1341,6 +1341,30 @@ class Test_report_index:
         assert "Soft Errors" in smart_str(response.content)
         assert "InitErrors" in smart_str(response.content)
 
+    def test_soft_errors_sanitized(self, client, db, storage_helper, user_helper):
+        crash_id, raw_crash, processed_crash = build_crash_data()
+        processed_crash["soft_errors"] = '{"errors": [{"$unsanitized": "secret"}]}'
+        processed_crash["soft_errors_sanitized"] = '{"errors": ["[redacted]"]}'
+        upload_crash_data(
+            storage_helper, raw_crash=raw_crash, processed_crash=processed_crash
+        )
+
+        # Anonymous users only see the sanitized value
+        url = reverse("crashstats:report_index", args=(crash_id,))
+        response = client.get(url)
+        assert response.status_code == 200
+        assert "Soft Errors (Sanitized)" in smart_str(response.content)
+        assert "[redacted]" in smart_str(response.content)
+        assert "secret" not in smart_str(response.content)
+
+        # Users with protected data access see the original value
+        user = user_helper.create_protected_user(username="user1")
+        client.force_login(user)
+        response = client.get(url)
+        assert response.status_code == 200
+        assert "Soft Errors (Sanitized)" not in smart_str(response.content)
+        assert "secret" in smart_str(response.content)
+
     def test_thread_count(self, client, db, storage_helper, user_helper):
         crash_id, raw_crash, processed_crash = build_crash_data()
         processed_crash["thread_count"] = 2
