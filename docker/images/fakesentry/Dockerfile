@@ -1,1 +1,1 @@
-FROM us-docker.pkg.dev/moz-fx-cavendish-prod/cavendish-prod/fakesentry:2026.11.03-2@sha256:8453bee2d70a85e00cfc7e57d1950240921133bef6c320f0cd30f15c90653204
+FROM us-docker.pkg.dev/moz-fx-cavendish-prod/cavendish-prod/fakesentry:2026.12.22@sha256:bbafb511c502ded8bb0344c84ba2a282ed50c1afca6bd5abc32be7f7a702de6d
